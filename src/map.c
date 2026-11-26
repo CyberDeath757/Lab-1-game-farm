@@ -1,10 +1,5 @@
-#include "map.h"
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-static int map_alloc(Map *map, int height, int width)
+#include "common.h"
+int map_alloc(Map *map, int height, int width)
 {
     map->height = height;
     map->width = width;
@@ -52,9 +47,9 @@ static int map_alloc(Map *map, int height, int width)
     return 1;
 }
 
-static char map_random_cell(void)
+char map_random_cell(void)
 {
-    int roll = rand() % PERCENT_BASE;
+    int roll = rand() % 100;
     if (roll < MAP_TREE_CHANCE)
     {
         return TREE_CHAR;
@@ -66,10 +61,10 @@ static char map_random_cell(void)
     return FLOOR_CHAR;
 }
 
-static void map_place_stairs(Map *map)
+void map_place_stairs(Map *map)
 {
     int placed = 0;
-    for (int attempt = 0; attempt < MAP_PLACE_ATTEMPTS && !placed; attempt++)
+    for (int attempt = 0; attempt < 2000 && !placed; attempt++)
     {
         int x = 1 + rand() % (map->width - 2);
         int y = 1 + rand() % (map->height - 2);
@@ -101,7 +96,7 @@ static void map_place_stairs(Map *map)
     }
 }
 
-static void map_place_runes(Map *map)
+void map_place_runes(Map *map)
 {
     for (int y = 1; y < map->height - 1; y++)
     {
@@ -110,7 +105,7 @@ static void map_place_runes(Map *map)
             if (map->grid[y][x] == FLOOR_CHAR &&
                 !(x == map->hero_x && y == map->hero_y) &&
                 !(x == map->stairs_x && y == map->stairs_y) &&
-                rand() % PERCENT_BASE < MAP_RUNE_CHANCE)
+                rand() % 100 < MAP_RUNE_CHANCE)
             {
                 map->runes[y][x] = 1;
             }
@@ -133,7 +128,6 @@ Map *map_create(int floor_number)
 
     if (!map_alloc(map, h, w))
     {
-        printf("Память структуры по адресу %p освобождена\n", (void *)map);
         free(map);
         printf("Ошибка: не удалось выделить память под сетку карты.\n");
         return NULL;
@@ -195,7 +189,8 @@ int map_hero_on_exit(const Map *map)
     return map && map->hero_x == map->stairs_x && map->hero_y == map->stairs_y;
 }
 
-static int map_teleport_to_empty_cell(Map *map, int excluded_x, int excluded_y)
+/* Выбирает случайную свободную клетку без руны для телепортации. */
+int map_teleport_to_empty_cell(Map *map, int excluded_x, int excluded_y)
 {
     int available = 0;
 
@@ -236,6 +231,7 @@ static int map_teleport_to_empty_cell(Map *map, int excluded_x, int excluded_y)
     return 0;
 }
 
+/* Возвращает: 0 — стена, 1 — шаг/телепортация, 2 — переход на этаж */
 int map_try_move(Map *map, int dx, int dy)
 {
     if (!map) return 0;
@@ -278,4 +274,6 @@ int map_try_move(Map *map, int dx, int dy)
     map->grid[ny][nx] = HERO_CHAR;
     return 1;
 }
+
+/* Время и режим дня */
 

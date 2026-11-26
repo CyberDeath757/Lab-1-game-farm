@@ -1,28 +1,31 @@
 #ifndef GAME_H
 #define GAME_H
+#include "common.h"
 
-#include "player.h"
-#include "map.h"
+/* Время и режим дня */
+void advance_time(int *day, int *hour, int hours);
+int hours_until_night(int hour);
 
-#define GOLD_BASE_MULT 10
-#define FLOOR_STAMINA_COST 5
-#define STEP_STAMINA_COST 1
-
-#define MENU_EXIT 0
-#define MENU_CREATE 1
-#define MENU_CARD 2
-#define MENU_TIME 3
-#define MENU_INVENTORY 4
-#define MENU_PUT_ITEM 5
-#define MENU_DROP_SLOT 6
-#define MENU_FAVORITE 7
-#define MENU_FIND_ITEM 8
-#define MENU_DIARY 9
-#define MENU_ENCYCLOPEDIA 10
-#define MENU_DROP_ID 11
-#define MENU_ADVENTURE 12
-
+/* Главное меню и подменю */
+void player_print_card(const Player *player, int day, int hour);
+void menu_create(Player **player);
 void menu_time(int *day, int *hour, Player *player);
+void menu_inventory(const Player *player);
+void menu_put_item(Player *player);
+void menu_drop_slot(Player *player);
+void menu_favorite(const Player *player);
+void menu_find_item(const Player *player);
+void menu_drop_id(Player *player);
+void write_diary(const Player *player, int day, int hour);
+void menu_diary(const Player *player, int day, int hour);
+int contains_word_ci(const char *line, const char *word);
+void wrap_word_in_brackets(const char *src, const char *word, char *dest, int dest_size);
+void process_encyclopedia(const char *search_word);
+void menu_encyclopedia(void);
+void map_render(const Map *map, const Player *player, int day, int hour);
+int ask_direction(int *dx, int *dy);
+int run_adventure(Player *player, int *day, int *hour);
 void menu_adventure(Player *player, int *day, int *hour);
+void print_main_menu(void);
 
 #endif

@@ -1,30 +1,9 @@
+#include "common.h"
+#include "input.h"
+#include "effects.h"
+#include "player.h"
+#include "map.h"
 #include "game.h"
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-
-#ifdef _WIN32
-#include <windows.h>
-#endif
-
-static void print_main_menu(void)
-{
-    printf("\n===== ФЕРМА =====\n");
-    printf("0  - Выход\n");
-    printf("1  - Создать / пересоздать персонажа\n");
-    printf("2  - Карточка персонажа\n");
-    printf("3  - Время (часы / ждать / спать)\n");
-    printf("4  - Инвентарь\n");
-    printf("5  - Положить предмет\n");
-    printf("6  - Выбросить предмет из слота\n");
-    printf("7  - Любимый ресурс\n");
-    printf("8  - Поиск предмета по названию\n");
-    printf("9  - Записать состояние в дневник\n");
-    printf("10 - Расшифровать старые записи (Энциклопедия)\n");
-    printf("11 - Выбросить предмет по ID\n");
-    printf("12 - Отправиться в приключение\n");
-}
 
 int main(void)
 {
@@ -57,7 +36,7 @@ int main(void)
         {
         case MENU_EXIT:
             player_destroy(player);
-            printf("До свидания!\n");
+            printf("До свидания!\\n");
             return 0;
 
         case MENU_CREATE:

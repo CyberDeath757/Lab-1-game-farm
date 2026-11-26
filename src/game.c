@@ -1,12 +1,73 @@
-#include "game.h"
+#include "common.h"
+#include "input.h"
+#include "effects.h"
+#include "player.h"
+#include "map.h"
+void advance_time(int *day, int *hour, int hours)
+{
+    *hour += hours;
+    while (*hour >= 24)
+    {
+        *hour -= 24;
+        (*day)++;
+    }
+}
 
-#include <stdio.h>
-#include <ctype.h>
-
-static int hours_until_night(int hour)
+int hours_until_night(int hour)
 {
     if (hour >= NIGHT_HOUR) return 24 - hour + NIGHT_HOUR;
     return NIGHT_HOUR - hour;
+}
+
+/* Главное меню и подменю */
+
+void player_print_card(const Player *player, int day, int hour)
+{
+    if (!player_exists(player)) return;
+
+    time_t t = time(NULL);
+    struct tm *tm_info = localtime(&t);
+    char timebuf[64];
+    strftime(timebuf, sizeof(timebuf), "%d.%m.%Y %H:%M", tm_info);
+
+    printf("\n===== КАРТОЧКА ПЕРСОНАЖА =====\n");
+    printf("Имя: %s\n", player->name);
+    printf("HP: %d / %d\n", player->hp, player->max_hp);
+    printf("Выносливость: %d / %d\n", player->stamina, player->max_stamina);
+    printf("Золото: %d\n", player->gold);
+    printf("Координаты: (%d, %d)\n", player->x, player->y);
+    printf("Игровое время: День %d, %02d:00\n", day, hour);
+    printf("Реальное время: %s\n", timebuf);
+    buff_print(&player->buff);
+    printf("Инвентарь:\n");
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        printf("  Слот %d: ID %d (%s)\n",
+            i, player->inventory[i], item_names[player->inventory[i]]);
+    }
+}
+
+void menu_create(Player **player)
+{
+    if (*player != NULL)
+    {
+        int confirm;
+        printf("Персонаж \"%s\" уже существует. Удалить и создать нового?\n",
+            (*player)->name);
+        if (!read_number_in_range("1 - Да, 0 - Нет: ", &confirm, 0, 1))
+        {
+            printf("Отменено.\n");
+            return;
+        }
+        if (!confirm)
+        {
+            printf("Отменено.\n");
+            return;
+        }
+        player_destroy(*player);
+        *player = NULL;
+    }
+    *player = player_create();
 }
 
 void menu_time(int *day, int *hour, Player *player)
@@ -66,7 +127,309 @@ void menu_time(int *day, int *hour, Player *player)
     }
 }
 
-static void map_render(const Map *map, const Player *player, int day, int hour)
+void menu_inventory(const Player *player)
+{
+    if (!player_exists(player)) return;
+    printf("\n===== ИНВЕНТАРЬ =====\n");
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        printf("Слот %d: ID %d (%s)\n",
+            i, player->inventory[i], item_names[player->inventory[i]]);
+    }
+}
+
+void menu_put_item(Player *player)
+{
+    if (!player_exists(player)) return;
+
+    int slot, item_id;
+    if (!read_number_in_range("Номер слота (0..9): ", &slot, 0, INVENTORY_SIZE - 1))
+    {
+        printf("Ошибка: слот должен быть 0..9.\n");
+        return;
+    }
+    if (!read_number_in_range("ID предмета (0..9): ", &item_id, 0, ITEM_COUNT - 1))
+    {
+        printf("Ошибка: ID должен быть 0..9.\n");
+        return;
+    }
+    player->inventory[slot] = item_id;
+    printf("В слот %d добавлен: %s\n", slot, item_names[item_id]);
+}
+
+void menu_drop_slot(Player *player)
+{
+    if (!player_exists(player)) return;
+
+    int slot;
+    if (!read_number_in_range("Номер слота (0..9): ", &slot, 0, INVENTORY_SIZE - 1))
+    {
+        printf("Ошибка: слот должен быть 0..9.\n");
+        return;
+    }
+    printf("Удалён предмет: %s\n", item_names[player->inventory[slot]]);
+    player->inventory[slot] = 0;
+}
+
+void menu_favorite(const Player *player)
+{
+    if (!player_exists(player)) return;
+
+    int favorite_id = 0, max_count = 0;
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        if (player->inventory[i] == 0) continue;
+        int cnt = 0;
+        for (int j = 0; j < INVENTORY_SIZE; j++)
+        {
+            if (player->inventory[j] == player->inventory[i]) cnt++;
+        }
+        if (cnt > max_count)
+        {
+            max_count = cnt;
+            favorite_id = player->inventory[i];
+        }
+    }
+
+    if (favorite_id == 0)
+    {
+        printf("В инвентаре нет предметов.\n");
+    }
+    else if (max_count == 1)
+    {
+        printf("Все предметы встречаются по одному разу.\n");
+    }
+    else
+    {
+        printf("Любимый ресурс: %s (ID %d), шт: %d\n",
+            item_names[favorite_id], favorite_id, max_count);
+    }
+}
+
+void menu_find_item(const Player *player)
+{
+    if (!player_exists(player)) return;
+
+    char search_name[MAX_NAME_LEN];
+    int search_id = -1, found_slot = 0;
+
+    printf("Введите название предмета: ");
+    if (!read_text(search_name, sizeof(search_name)))
+    {
+        printf("Ошибка чтения названия.\n");
+        return;
+    }
+
+    for (int i = 0; i < ITEM_COUNT; i++)
+    {
+        if (strcmp(item_names[i], search_name) == 0)
+        {
+            search_id = i;
+            break;
+        }
+    }
+
+    if (search_id == -1)
+    {
+        printf("Такого предмета нет в каталоге.\n");
+        return;
+    }
+
+    printf("Предмет \"%s\": ", item_names[search_id]);
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        if (player->inventory[i] == search_id)
+        {
+            printf("слот %d ", i);
+            found_slot = 1;
+        }
+    }
+    if (!found_slot) printf("в инвентаре отсутствует");
+    printf("\n");
+}
+
+void menu_drop_id(Player *player)
+{
+    if (!player_exists(player)) return;
+
+    int item_id, cleared = 0;
+    if (!read_number_in_range("ID для удаления (1..9): ", &item_id, 1, ITEM_COUNT - 1))
+    {
+        printf("Ошибка: ID должен быть 1..9.\n");
+        return;
+    }
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        if (player->inventory[i] == item_id)
+        {
+            player->inventory[i] = 0;
+            cleared++;
+        }
+    }
+    printf("Очищено слотов: %d\n", cleared);
+}
+
+void write_diary(const Player *player, int day, int hour)
+{
+    FILE *file = fopen(DIARY_FILE, "a");
+    if (!file)
+    {
+        printf("Ошибка: не удалось открыть %s для записи.\n", DIARY_FILE);
+        return;
+    }
+
+    fprintf(file, "===== Дневник фермера =====\n");
+    fprintf(file, "Фермер: %s\n", player->name);
+    fprintf(file, "День %d, %02d:00\n", day, hour);
+    fprintf(file, "HP: %d/%d, Выносливость: %d/%d, Золото: %d\n",
+        player->hp, player->max_hp,
+        player->stamina, player->max_stamina,
+        player->gold);
+    fprintf(file, "Инвентарь:\n");
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        fprintf(file, "  Слот %d: ID %d (%s)\n",
+            i, player->inventory[i], item_names[player->inventory[i]]);
+    }
+    fprintf(file, "\n");
+    fclose(file);
+    printf("Состояние записано в %s\n", DIARY_FILE);
+}
+
+void menu_diary(const Player *player, int day, int hour)
+{
+    if (!player_exists(player)) return;
+    write_diary(player, day, hour);
+}
+
+int contains_word_ci(const char *line, const char *word)
+{
+    size_t word_len = strlen(word);
+    if (word_len == 0) return 0;
+
+    for (const char *p = line; *p != '\0'; p++)
+    {
+        size_t i = 0;
+        while (i < word_len && p[i] != '\0' &&
+            tolower((unsigned char)p[i]) ==
+            tolower((unsigned char)word[i]))
+        {
+            i++;
+        }
+        if (i == word_len) return 1;
+    }
+    return 0;
+}
+
+void wrap_word_in_brackets(const char *src, const char *word,
+    char *dest, int dest_size)
+{
+    size_t word_len = strlen(word);
+    int out = 0;
+
+    if (word_len == 0 || dest_size <= 0)
+    {
+        dest[0] = '\0';
+        return;
+    }
+
+    for (size_t i = 0; src[i] != '\0' && out < dest_size - 1;)
+    {
+        int match = 1;
+        for (size_t j = 0; j < word_len; j++)
+        {
+            if (src[i + j] == '\0' ||
+                tolower((unsigned char)src[i + j]) !=
+                tolower((unsigned char)word[j]))
+            {
+                match = 0;
+                break;
+            }
+        }
+        if (match)
+        {
+            if (out < dest_size - 1) dest[out++] = '[';
+            for (size_t j = 0; j < word_len && out < dest_size - 1; j++)
+            dest[out++] = src[i + j];
+            if (out < dest_size - 1) dest[out++] = ']';
+            i += word_len;
+        }
+        else
+        {
+            dest[out++] = src[i++];
+        }
+    }
+    dest[out] = '\0';
+}
+
+void process_encyclopedia(const char *search_word)
+{
+    FILE *in = fopen(SEARCH_FILE, "r");
+    if (!in)
+    {
+        printf("Ошибка: не удалось открыть %s.\n", SEARCH_FILE);
+        return;
+    }
+
+    FILE *out = fopen(OUTPUT_FILE, "w");
+    if (!out)
+    {
+        printf("Ошибка: не удалось открыть %s для записи.\n", OUTPUT_FILE);
+        fclose(in);
+        return;
+    }
+
+    char line[MAX_ARTICLE_LEN];
+    int line_number = 0;
+    int found_count = 0;
+
+    printf("\n===== РЕЗУЛЬТАТЫ ПОИСКА =====\n");
+    while (fgets(line, sizeof(line), in) != NULL)
+    {
+        line_number++;
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+        line[--len] = '\0';
+
+        if (!contains_word_ci(line, search_word)) continue;
+
+        char wrapped[MAX_ARTICLE_LEN];
+        wrap_word_in_brackets(line, search_word, wrapped, sizeof(wrapped));
+        printf("Статья %d: %s\n", line_number, wrapped);
+        fprintf(out, "Статья %d: %s\n", line_number, wrapped);
+        found_count++;
+    }
+
+    if (found_count == 0)
+    {
+        printf("Статей с таким словом не найдено.\n");
+        fprintf(out, "Статей с таким словом не найдено.\n");
+    }
+    else
+    {
+        printf("Всего найдено статей: %d\n", found_count);
+    }
+
+    fclose(in);
+    fclose(out);
+    printf("Результат сохранён в %s\n", OUTPUT_FILE);
+}
+
+void menu_encyclopedia(void)
+{
+    char search_word[MAX_NAME_LEN];
+    printf("Введите поисковое слово: ");
+    if (!read_text(search_word, sizeof(search_word)) || search_word[0] == '\0')
+    {
+        printf("Ошибка: пустое поисковое слово.\n");
+        return;
+    }
+    process_encyclopedia(search_word);
+}
+
+/* Поход по карте */
+
+void map_render(const Map *map, const Player *player, int day, int hour)
 {
     if (!map) return;
 
@@ -92,7 +455,7 @@ static void map_render(const Map *map, const Player *player, int day, int hour)
     putchar('\n');
 }
 
-static int ask_direction(int *dx, int *dy)
+int ask_direction(int *dx, int *dy)
 {
     char input[MAX_INPUT_LEN];
     printf("Направление (W/A/S/D, Q — выход): ");
@@ -124,7 +487,8 @@ static int ask_direction(int *dx, int *dy)
     }
 }
 
-static int run_adventure(Player *player, int *day, int *hour)
+/* Возвращает: 1 — штатный выход, 0 — эвакуация */
+int run_adventure(Player *player, int *day, int *hour)
 {
     int floor_number = 1;
     Map *map = map_create(floor_number);
@@ -248,5 +612,25 @@ void menu_adventure(Player *player, int *day, int *hour)
     {
         printf("Вы очнулись дома. Приключение окончено.\n");
     }
+}
+
+/* main */
+
+void print_main_menu(void)
+{
+    printf("\n===== ФЕРМА =====\n");
+    printf("0  - Выход\n");
+    printf("1  - Создать / пересоздать персонажа\n");
+    printf("2  - Карточка персонажа\n");
+    printf("3  - Время (часы / ждать / спать)\n");
+    printf("4  - Инвентарь\n");
+    printf("5  - Положить предмет\n");
+    printf("6  - Выбросить предмет из слота\n");
+    printf("7  - Любимый ресурс\n");
+    printf("8  - Поиск предмета по названию\n");
+    printf("9  - Записать состояние в дневник\n");
+    printf("10 - Расшифровать старые записи (Энциклопедия)\n");
+    printf("11 - Выбросить предмет по ID\n");
+    printf("12 - Отправиться в приключение\n");
 }
 
