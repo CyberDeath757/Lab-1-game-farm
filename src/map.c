@@ -1,4 +1,8 @@
-#include "common.h"
+#include "map.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 int map_alloc(Map *map, int height, int width)
 {
     map->height = height;
@@ -274,6 +278,3 @@ int map_try_move(Map *map, int dx, int dy)
     map->grid[ny][nx] = HERO_CHAR;
     return 1;
 }
-
-/* Время и режим дня */
-

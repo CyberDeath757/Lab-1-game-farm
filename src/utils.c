@@ -1,30 +1,11 @@
 #include "utils.h"
-
+#include "effects.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
 #include <errno.h>
-#ifdef _WIN32
-#include <windows.h>
-#include <wchar.h>
-#endif
-
-static char (*get_item_names(void))[MAX_NAME_LEN]
-{
-    static char names[ITEM_COUNT][MAX_NAME_LEN] = {
-        "Пусто", "Дерево", "Камень", "Семена", "Лопата",
-        "Грабли", "Тяпка", "Телега", "Лейка", "Корзина"
-    };
-    return names;
-}
-
-const char *item_name(int item_id)
-{
-    char (*names)[MAX_NAME_LEN] = get_item_names();
-    if (item_id < 0 || item_id >= ITEM_COUNT) return names[0];
-    return names[item_id];
-}
+#include <time.h>
 
 int read_text(char *text, int size)
 {
@@ -108,12 +89,11 @@ void load_items(void)
     FILE *file = fopen(ITEMS_FILE, "r");
     if (!file)
     {
-        printf("Файл %s не найден; используются встроенные названия предметов.\n", ITEMS_FILE);
+        printf("Предупреждение: %s не найден. Имена по умолчанию.\n", ITEMS_FILE);
         return;
     }
 
-    char line[MAX_ARTICLE_LEN];
-    char (*names)[MAX_NAME_LEN] = get_item_names();
+    char line[256];
     int loaded = 0;
     while (fgets(line, sizeof(line), file) != NULL)
     {
@@ -123,8 +103,7 @@ void load_items(void)
         {
             if (item_id >= 0 && item_id < ITEM_COUNT)
             {
-                strncpy(names[item_id], item_name, MAX_NAME_LEN - 1);
-                names[item_id][MAX_NAME_LEN - 1] = '\0';
+                player_set_item_name(item_id, item_name);
                 loaded++;
             }
         }
@@ -135,6 +114,306 @@ void load_items(void)
     printf("Каталог предметов загружен (%d шт.).\n", loaded);
     else
     printf("Предупреждение: каталог пуст или неверный формат.\n");
+}
+
+
+void advance_time(int *day, int *hour, int hours)
+{
+    *hour += hours;
+    while (*hour >= 24)
+    {
+        *hour -= 24;
+        (*day)++;
+    }
+}
+
+int hours_until_night(int hour)
+{
+    if (hour >= NIGHT_HOUR) return 24 - hour + NIGHT_HOUR;
+    return NIGHT_HOUR - hour;
+}
+
+/* Главное меню и подменю */
+
+void player_print_card(const Player *player, int day, int hour)
+{
+    if (!player_exists(player)) return;
+
+    time_t t = time(NULL);
+    struct tm *tm_info = localtime(&t);
+    char timebuf[64];
+    strftime(timebuf, sizeof(timebuf), "%d.%m.%Y %H:%M", tm_info);
+
+    printf("\n===== КАРТОЧКА ПЕРСОНАЖА =====\n");
+    printf("Имя: %s\n", player->name);
+    printf("HP: %d / %d\n", player->hp, player->max_hp);
+    printf("Выносливость: %d / %d\n", player->stamina, player->max_stamina);
+    printf("Золото: %d\n", player->gold);
+    printf("Координаты: (%d, %d)\n", player->x, player->y);
+    printf("Игровое время: День %d, %02d:00\n", day, hour);
+    printf("Реальное время: %s\n", timebuf);
+    buff_print(&player->buff);
+    printf("Инвентарь:\n");
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        printf("  Слот %d: ID %d (%s)\n",
+            i, player->inventory[i], player_item_name(player->inventory[i]));
+    }
+}
+
+void menu_create(Player **player)
+{
+    if (*player != NULL)
+    {
+        int confirm;
+        printf("Персонаж \"%s\" уже существует. Удалить и создать нового?\n",
+            (*player)->name);
+        if (!read_number_in_range("1 - Да, 0 - Нет: ", &confirm, 0, 1))
+        {
+            printf("Отменено.\n");
+            return;
+        }
+        if (!confirm)
+        {
+            printf("Отменено.\n");
+            return;
+        }
+        player_destroy(*player);
+        *player = NULL;
+    }
+    *player = player_create();
+}
+
+void menu_time(int *day, int *hour, Player *player)
+{
+    int choice;
+    printf("\n===== ВРЕМЯ =====\n");
+    printf("1 - Посмотреть на часы\n");
+    printf("2 - Пропустить время\n");
+    printf("3 - Отдохнуть (лечь спать)\n");
+
+    if (!read_number("Выберите действие: ", &choice))
+    {
+        printf("Ошибка: нужно ввести число.\n");
+        return;
+    }
+
+    switch (choice)
+    {
+    case 1:
+        printf("Сейчас день %d, %02d:00\n", *day, *hour);
+        break;
+
+    case 2:
+        {
+            int hours;
+            if (!read_number_in_range("Сколько часов ждать (1..24)? ",
+                &hours, 1, 24))
+            {
+                printf("Ошибка: введите число от 1 до 24.\n");
+                break;
+            }
+            int limit = hours_until_night(*hour);
+            if (hours > limit)
+            {
+                printf("Нельзя: после 02:00 ночи нужно спать. Максимум %d ч.\n",
+                    limit);
+                break;
+            }
+            advance_time(day, hour, hours);
+            printf("Прошло %d ч. Сейчас день %d, %02d:00\n", hours, *day, *hour);
+            break;
+        }
+
+    case 3:
+        (*day)++;
+        *hour = START_HOUR;
+        if (player)
+        {
+            player_restore_full(player);
+            printf("Вы отдохнули. HP и выносливость восстановлены.\n");
+        }
+        printf("Наступил день %d, %02d:00\n", *day, *hour);
+        break;
+
+    default:
+        printf("Неизвестный пункт.\n");
+    }
+}
+
+void menu_inventory(const Player *player)
+{
+    if (!player_exists(player)) return;
+    printf("\n===== ИНВЕНТАРЬ =====\n");
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        printf("Слот %d: ID %d (%s)\n",
+            i, player->inventory[i], player_item_name(player->inventory[i]));
+    }
+}
+
+void menu_put_item(Player *player)
+{
+    if (!player_exists(player)) return;
+
+    int slot, item_id;
+    if (!read_number_in_range("Номер слота (0..9): ", &slot, 0, INVENTORY_SIZE - 1))
+    {
+        printf("Ошибка: слот должен быть 0..9.\n");
+        return;
+    }
+    if (!read_number_in_range("ID предмета (0..9): ", &item_id, 0, ITEM_COUNT - 1))
+    {
+        printf("Ошибка: ID должен быть 0..9.\n");
+        return;
+    }
+    player->inventory[slot] = item_id;
+    printf("В слот %d добавлен: %s\n", slot, player_item_name(item_id));
+}
+
+void menu_drop_slot(Player *player)
+{
+    if (!player_exists(player)) return;
+
+    int slot;
+    if (!read_number_in_range("Номер слота (0..9): ", &slot, 0, INVENTORY_SIZE - 1))
+    {
+        printf("Ошибка: слот должен быть 0..9.\n");
+        return;
+    }
+    printf("Удалён предмет: %s\n", player_item_name(player->inventory[slot]));
+    player->inventory[slot] = 0;
+}
+
+void menu_favorite(const Player *player)
+{
+    if (!player_exists(player)) return;
+
+    int favorite_id = 0, max_count = 0;
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        if (player->inventory[i] == 0) continue;
+        int cnt = 0;
+        for (int j = 0; j < INVENTORY_SIZE; j++)
+        {
+            if (player->inventory[j] == player->inventory[i]) cnt++;
+        }
+        if (cnt > max_count)
+        {
+            max_count = cnt;
+            favorite_id = player->inventory[i];
+        }
+    }
+
+    if (favorite_id == 0)
+    {
+        printf("В инвентаре нет предметов.\n");
+    }
+    else if (max_count == 1)
+    {
+        printf("Все предметы встречаются по одному разу.\n");
+    }
+    else
+    {
+        printf("Любимый ресурс: %s (ID %d), шт: %d\n",
+            player_item_name(favorite_id), favorite_id, max_count);
+    }
+}
+
+void menu_find_item(const Player *player)
+{
+    if (!player_exists(player)) return;
+
+    char search_name[MAX_NAME_LEN];
+    int search_id = -1, found_slot = 0;
+
+    printf("Введите название предмета: ");
+    if (!read_text(search_name, sizeof(search_name)))
+    {
+        printf("Ошибка чтения названия.\n");
+        return;
+    }
+
+    for (int i = 0; i < ITEM_COUNT; i++)
+    {
+        if (strcmp(player_item_name(i), search_name) == 0)
+        {
+            search_id = i;
+            break;
+        }
+    }
+
+    if (search_id == -1)
+    {
+        printf("Такого предмета нет в каталоге.\n");
+        return;
+    }
+
+    printf("Предмет \"%s\": ", player_item_name(search_id));
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        if (player->inventory[i] == search_id)
+        {
+            printf("слот %d ", i);
+            found_slot = 1;
+        }
+    }
+    if (!found_slot) printf("в инвентаре отсутствует");
+    printf("\n");
+}
+
+void menu_drop_id(Player *player)
+{
+    if (!player_exists(player)) return;
+
+    int item_id, cleared = 0;
+    if (!read_number_in_range("ID для удаления (1..9): ", &item_id, 1, ITEM_COUNT - 1))
+    {
+        printf("Ошибка: ID должен быть 1..9.\n");
+        return;
+    }
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        if (player->inventory[i] == item_id)
+        {
+            player->inventory[i] = 0;
+            cleared++;
+        }
+    }
+    printf("Очищено слотов: %d\n", cleared);
+}
+
+static void write_diary(const Player *player, int day, int hour)
+{
+    FILE *file = fopen(DIARY_FILE, "a");
+    if (!file)
+    {
+        printf("Ошибка: не удалось открыть %s для записи.\n", DIARY_FILE);
+        return;
+    }
+
+    fprintf(file, "===== Дневник фермера =====\n");
+    fprintf(file, "Фермер: %s\n", player->name);
+    fprintf(file, "День %d, %02d:00\n", day, hour);
+    fprintf(file, "HP: %d/%d, Выносливость: %d/%d, Золото: %d\n",
+        player->hp, player->max_hp,
+        player->stamina, player->max_stamina,
+        player->gold);
+    fprintf(file, "Инвентарь:\n");
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        fprintf(file, "  Слот %d: ID %d (%s)\n",
+            i, player->inventory[i], player_item_name(player->inventory[i]));
+    }
+    fprintf(file, "\n");
+    fclose(file);
+    printf("Состояние записано в %s\n", DIARY_FILE);
+}
+
+void menu_diary(const Player *player, int day, int hour)
+{
+    if (!player_exists(player)) return;
+    write_diary(player, day, hour);
 }
 
 static int contains_word_ci(const char *line, const char *word)
@@ -262,15 +541,189 @@ void menu_encyclopedia(void)
     process_encyclopedia(search_word);
 }
 
+/* Поход по карте */
 
-void advance_time(int *day, int *hour, int hours)
+static void map_render(const Map *map, const Player *player, int day, int hour)
 {
-    if (!day || !hour || hours <= 0) return;
+    if (!map) return;
 
-    *hour += hours;
-    while (*hour >= HOURS_PER_DAY)
+    printf("\n===== ЭТАЖ %d =====\n", map->floor_number);
+    printf("HP: %d/%d | Выносливость: %d/%d | Золото: %d | Этаж: %d | Время: День %d, %02d:00\n",
+        player->hp, player->max_hp,
+        player->stamina, player->max_stamina,
+        player->gold, map->floor_number, day, hour);
+    buff_print(&player->buff);
+    printf("W/A/S/D — шаг, Q — выход (только на U), ^ — руна-телепорт\n\n");
+
+    for (int y = 0; y < map->height; y++)
     {
-        *hour -= HOURS_PER_DAY;
-        (*day)++;
+        for (int x = 0; x < map->width; x++)
+        {
+            if (map->runes[y][x] && map->grid[y][x] != HERO_CHAR)
+                putchar(RUNE_CHAR);
+            else
+                putchar(map->grid[y][x]);
+        }
+        putchar('\n');
+    }
+    putchar('\n');
+}
+
+static int ask_direction(int *dx, int *dy)
+{
+    char input[MAX_INPUT_LEN];
+    printf("Направление (W/A/S/D, Q — выход): ");
+    if (!read_text(input, sizeof(input))) return -1;
+
+    char c = 0;
+    for (int i = 0; input[i] != '\0'; i++)
+    {
+        if (input[i] != ' ' && input[i] != '\t')
+        {
+            c = (char)tolower((unsigned char)input[i]);
+            break;
+        }
+    }
+
+    *dx = 0;
+    *dy = 0;
+
+    switch (c)
+    {
+    case 'w': *dy = -1; return 1;
+    case 's': *dy = 1; return 1;
+    case 'a': *dx = -1; return 1;
+    case 'd': *dx = 1; return 1;
+    case 'q': return 0;
+    default:
+        printf("Неизвестное направление. Используйте W/A/S/D или Q.\n");
+        return -1;
+    }
+}
+
+/* Возвращает: 1 — штатный выход, 0 — эвакуация */
+static int run_adventure(Player *player, int *day, int *hour)
+{
+    int floor_number = 1;
+    Map *map = map_create(floor_number);
+    if (!map) return 0;
+    player->x = map->hero_x;
+    player->y = map->hero_y;
+
+    while (1)
+    {
+        map_render(map, player, *day, *hour);
+
+        int dx, dy;
+        int dir = ask_direction(&dx, &dy);
+
+        if (dir == 0)
+        {
+            if (map_hero_on_exit(map))
+            {
+                printf("Вы вышли из приключения штатно, золото при вас.\n");
+                map_destroy(map);
+                return 1;
+            }
+            printf("Выход возможен только на лестнице U.\n");
+            continue;
+        }
+        if (dir < 0) continue;
+
+        int move_result = map_try_move(map, dx, dy);
+        if (move_result == 0) continue;
+        player->x = map->hero_x;
+        player->y = map->hero_y;
+
+        int stamina_cost = STEP_STAMINA_COST;
+        if (buff_doubles_stamina_cost(&player->buff)) stamina_cost *= 2;
+        if (buff_makes_step_free(&player->buff)) stamina_cost = 0;
+
+        if (stamina_cost > 0 && !player_spend_stamina(player, stamina_cost))
+        {
+            printf("Выносливость на нуле — вы падаете без сил!\n");
+            player_take_gold_percent(player, 50);
+            map_destroy(map);
+            return 0;
+        }
+
+        int dmg = buff_damage_per_step(&player->buff);
+        if (dmg > 0)
+        {
+            player_take_damage(player, dmg);
+            printf("Отравление: -%d HP\n", dmg);
+        }
+
+        buff_tick(&player->buff);
+        buff_try_random(&player->buff);
+
+        if (player->hp <= 0)
+        {
+            printf("Вы потеряли сознание! Спасатели доставили вас домой.\n");
+            player_take_gold_percent(player, 50);
+            map_destroy(map);
+            return 0;
+        }
+
+        if (move_result == 2)
+        {
+            int floor_cost = FLOOR_STAMINA_COST;
+            if (buff_makes_step_free(&player->buff)) floor_cost = 0;
+
+            if (floor_cost > 0 && !player_spend_stamina(player, floor_cost))
+            {
+                printf("Не хватило сил на переход этажа — вы падаете!\n");
+                player_take_gold_percent(player, 50);
+                map_destroy(map);
+                return 0;
+            }
+
+            advance_time(day, hour, 1);
+            int reward = GOLD_BASE_MULT * floor_number;
+            player_add_gold(player, reward);
+            printf("Этаж пройден! Награда: %d золота, время +1 ч.\n", reward);
+
+            if (*hour == NIGHT_HOUR)
+            {
+                printf("Наступило 02:00 — вы засыпаете прямо на карте!\n");
+                player_take_gold_percent(player, 50);
+                map_destroy(map);
+                return 0;
+            }
+
+            floor_number++;
+            map_destroy(map);
+            map = map_create(floor_number);
+            if (!map) return 0;
+            player->x = map->hero_x;
+            player->y = map->hero_y;
+        }
+    }
+}
+
+void menu_adventure(Player *player, int *day, int *hour)
+{
+    if (!player_exists(player)) return;
+
+    if (player->stamina <= 0)
+    {
+        printf("Выносливость на нуле — отправляться в поход нельзя. Отдохните.\n");
+        return;
+    }
+    if (*hour == NIGHT_HOUR)
+    {
+        printf("Сейчас 02:00 ночи — фермер должен спать.\n");
+        return;
+    }
+
+    printf("\nВы отправляетесь в приключение...\n");
+    int result = run_adventure(player, day, hour);
+    if (result == 1)
+    {
+        printf("Вы вернулись на ферму.\n");
+    }
+    else
+    {
+        printf("Вы очнулись дома. Приключение окончено.\n");
     }
 }

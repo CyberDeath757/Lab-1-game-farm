@@ -1,4 +1,7 @@
-#include "common.h"
+#include "effects.h"
+#include <stdlib.h>
+#include <stdio.h>
+
 void buff_clear(Buff *buff)
 {
     if (!buff) return;
@@ -11,7 +14,7 @@ int buff_is_active(const Buff *buff)
     return buff && buff->type != STATUS_HEALTHY && buff->remaining_steps > 0;
 }
 
-const char *buff_name(StatusEffect type)
+static const char *buff_name(StatusEffect type)
 {
     switch (type)
     {

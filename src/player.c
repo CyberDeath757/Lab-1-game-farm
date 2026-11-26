@@ -1,11 +1,42 @@
-#include "common.h"
-#include "input.h"
-#include "effects.h"
+#include "player.h"
+#include "utils.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 /* Общие данные */
-char item_names[ITEM_COUNT][MAX_NAME_LEN] = {
-    "Пусто", "Дерево", "Камень", "Семена", "Лопата",
-    "Грабли", "Тяпка", "Телега", "Лейка", "Корзина"
-};
+/* Таблица имён предметов хранится внутри функции, поэтому глобальных переменных нет. */
+static char (*item_names_table(void))[MAX_NAME_LEN]
+{
+    static char names[ITEM_COUNT][MAX_NAME_LEN] = {
+        "Пусто", "Дерево", "Камень", "Семена", "Лопата",
+        "Грабли", "Тяпка", "Телега", "Лейка", "Корзина"
+    };
+    return names;
+}
+
+const char *player_item_name(int item_id)
+{
+    if (item_id < 0 || item_id >= ITEM_COUNT) return "Неизвестно";
+    return item_names_table()[item_id];
+}
+
+void player_set_item_name(int item_id, const char *name)
+{
+    if (item_id < 0 || item_id >= ITEM_COUNT || !name) return;
+    strncpy(item_names_table()[item_id], name, MAX_NAME_LEN - 1);
+    item_names_table()[item_id][MAX_NAME_LEN - 1] = '\0';
+}
+
+int player_find_item_id(const char *name)
+{
+    if (!name) return -1;
+    for (int i = 0; i < ITEM_COUNT; i++)
+    {
+        if (strcmp(item_names_table()[i], name) == 0) return i;
+    }
+    return -1;
+}
 
 void player_destroy(Player *player)
 {
@@ -91,4 +122,3 @@ int player_spend_stamina(Player *player, int amount)
     return 1;
 }
 
-/* Карта: структура и управление памятью */
