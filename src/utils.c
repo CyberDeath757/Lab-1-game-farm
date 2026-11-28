@@ -553,7 +553,7 @@ static void map_render(const Map *map, const Player *player, int day, int hour)
         player->stamina, player->max_stamina,
         player->gold, map->floor_number, day, hour);
     buff_print(&player->buff);
-    printf("W/A/S/D — шаг, Q — выход (только на U), ^ — руна-телепорт\n\n");
+    printf("W/A/S/D — шаг, Q — домой (только на D), ^ — руна-телепорт\n\n");
 
     for (int y = 0; y < map->height; y++)
     {
@@ -572,7 +572,7 @@ static void map_render(const Map *map, const Player *player, int day, int hour)
 static int ask_direction(int *dx, int *dy)
 {
     char input[MAX_INPUT_LEN];
-    printf("Направление (W/A/S/D, Q — выход): ");
+    printf("Направление (W/A/S/D, Q — домой на D): ");
     if (!read_text(input, sizeof(input))) return -1;
 
     char c = 0;
@@ -625,7 +625,7 @@ static int run_adventure(Player *player, int *day, int *hour)
                 map_destroy(map);
                 return 1;
             }
-            printf("Выход возможен только на лестнице U.\n");
+            printf("Домой можно вернуться только с лестницы D.\n");
             continue;
         }
         if (dir < 0) continue;

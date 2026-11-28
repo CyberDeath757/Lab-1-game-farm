@@ -68,38 +68,54 @@ char map_random_cell(void)
 void map_place_stairs(Map *map)
 {
     int placed = 0;
+
+    /* Сначала пытаемся поставить U на случайную свободную клетку */
     for (int attempt = 0; attempt < 2000 && !placed; attempt++)
     {
         int x = 1 + rand() % (map->width - 2);
         int y = 1 + rand() % (map->height - 2);
+
         if (map->grid[y][x] == FLOOR_CHAR &&
             !(x == map->hero_x && y == map->hero_y))
         {
-            map->stairs_x = x;
-            map->stairs_y = y;
-            map->grid[y][x] = STAIRS_CHAR;
+            map->stairs_up_x = x;
+            map->stairs_up_y = y;
+            map->grid[y][x] = STAIRS_UP_CHAR;
             placed = 1;
         }
     }
-    if (!placed)
+
+    /* Резервный поиск по карте, если случайные попытки не помогли */
+    for (int y = 1; y < map->height - 1 && !placed; y++)
     {
-        for (int y = 1; y < map->height - 1 && !placed; y++)
+        for (int x = 1; x < map->width - 1 && !placed; x++)
         {
-            for (int x = 1; x < map->width - 1 && !placed; x++)
+            if (map->grid[y][x] == FLOOR_CHAR &&
+                !(x == map->hero_x && y == map->hero_y))
             {
-                if (map->grid[y][x] == FLOOR_CHAR &&
-                    !(x == map->hero_x && y == map->hero_y))
-                {
-                    map->stairs_x = x;
-                    map->stairs_y = y;
-                    map->grid[y][x] = STAIRS_CHAR;
-                    placed = 1;
-                }
+                map->stairs_up_x = x;
+                map->stairs_up_y = y;
+                map->grid[y][x] = STAIRS_UP_CHAR;
+                placed = 1;
+            }
+        }
+    }
+
+    /* Гарантируем наличие U */
+    for (int y = 1; y < map->height - 1 && !placed; y++)
+    {
+        for (int x = 1; x < map->width - 1 && !placed; x++)
+        {
+            if (!(x == map->hero_x && y == map->hero_y))
+            {
+                map->stairs_up_x = x;
+                map->stairs_up_y = y;
+                map->grid[y][x] = STAIRS_UP_CHAR;
+                placed = 1;
             }
         }
     }
 }
-
 void map_place_runes(Map *map)
 {
     for (int y = 1; y < map->height - 1; y++)
@@ -108,7 +124,7 @@ void map_place_runes(Map *map)
         {
             if (map->grid[y][x] == FLOOR_CHAR &&
                 !(x == map->hero_x && y == map->hero_y) &&
-                !(x == map->stairs_x && y == map->stairs_y) &&
+                !(x == map->stairs_up_x && y == map->stairs_up_y) &&
                 rand() % 100 < MAP_RUNE_CHANCE)
             {
                 map->runes[y][x] = 1;
@@ -151,6 +167,8 @@ Map *map_create(int floor_number)
     map->hero_x = 1 + rand() % (w - 2);
     map->hero_y = 1 + rand() % (h - 2);
     map->grid[map->hero_y][map->hero_x] = HERO_CHAR;
+    map->stairs_down_x = map->hero_x;
+    map->stairs_down_y = map->hero_y;
 
     map_place_stairs(map);
     map_place_runes(map);
@@ -190,7 +208,8 @@ int map_is_walkable(const Map *map, int x, int y)
 
 int map_hero_on_exit(const Map *map)
 {
-    return map && map->hero_x == map->stairs_x && map->hero_y == map->stairs_y;
+    return map && map->hero_x == map->stairs_down_x &&
+        map->hero_y == map->stairs_down_y;
 }
 
 /* Выбирает случайную свободную клетку без руны для телепортации. */
@@ -251,13 +270,20 @@ int map_try_move(Map *map, int dx, int dy)
 
     int stepped_on_rune = map->runes[ny][nx];
 
-    if (map->grid[map->hero_y][map->hero_x] == HERO_CHAR)
+    if (map->hero_x == map->stairs_down_x &&
+        map->hero_y == map->stairs_down_y)
+    {
+        map->grid[map->hero_y][map->hero_x] = STAIRS_DOWN_CHAR;
+    }
+    else if (map->grid[map->hero_y][map->hero_x] == HERO_CHAR)
+    {
         map->grid[map->hero_y][map->hero_x] = FLOOR_CHAR;
+    }
 
     map->hero_x = nx;
     map->hero_y = ny;
 
-    if (map->grid[ny][nx] == STAIRS_CHAR)
+    if (map->grid[ny][nx] == STAIRS_UP_CHAR)
     {
         map->grid[ny][nx] = HERO_CHAR;
         return 2;

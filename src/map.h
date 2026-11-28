@@ -15,7 +15,8 @@
 #define WALL_CHAR '#'
 #define FLOOR_CHAR '.'
 #define HERO_CHAR '@'
-#define STAIRS_CHAR 'U'
+#define STAIRS_UP_CHAR 'U'
+#define STAIRS_DOWN_CHAR 'D'
 #define TREE_CHAR 'T'
 #define ROCK_CHAR 'R'
 #define RUNE_CHAR '^'
@@ -28,8 +29,10 @@ typedef struct Map {
     int height;
     int hero_x;
     int hero_y;
-    int stairs_x;
-    int stairs_y;
+    int stairs_up_x;
+    int stairs_up_y;
+    int stairs_down_x;
+    int stairs_down_y;
     int floor_number;
 } Map;
 
