@@ -139,7 +139,8 @@ void advance_time(int *day, int *hour, int hours)
 /* Вычисляет, сколько часов осталось до наступления ночи */
 int hours_until_night(int hour)
 {
-    if (hour >= NIGHT_HOUR) return 24 - hour + NIGHT_HOUR;
+    if (hour == NIGHT_HOUR) return 0;
+    if (hour > NIGHT_HOUR) return 24 - hour + NIGHT_HOUR;
     return NIGHT_HOUR - hour;
 }
 
@@ -674,6 +675,14 @@ static int run_adventure(Player *player, int *day, int *hour)
             return 0;
         }
 
+        if (stamina_cost > 0 && player->stamina <= 0)
+        {
+            printf("Выносливость закончилась — вас эвакуируют!\n");
+            player_take_gold_percent(player, 50);
+            map_destroy(map);
+            return 0;
+        }
+
         int dmg = buff_damage_per_step(&player->buff);
         if (dmg > 0)
         {
@@ -695,11 +704,18 @@ static int run_adventure(Player *player, int *day, int *hour)
         if (move_result == 2)
         {
             int floor_cost = FLOOR_STAMINA_COST;
-            if (buff_makes_step_free(&player->buff)) floor_cost = 0;
 
-            if (floor_cost > 0 && !player_spend_stamina(player, floor_cost))
+            if (!player_spend_stamina(player, floor_cost))
             {
                 printf("Не хватило сил на переход этажа — вы падаете!\n");
+                player_take_gold_percent(player, 50);
+                map_destroy(map);
+                return 0;
+            }
+
+            if (player->stamina <= 0)
+            {
+                printf("Выносливость закончилась после перехода — вас эвакуируют!\n");
                 player_take_gold_percent(player, 50);
                 map_destroy(map);
                 return 0;
