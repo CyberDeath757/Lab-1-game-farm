@@ -7,6 +7,11 @@
 #include <errno.h>
 #include <time.h>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+/* Считывает строку из консоли и удаляет символы переноса строки */
 int read_text(char *text, int size)
 {
 #ifdef _WIN32
@@ -53,6 +58,7 @@ int read_text(char *text, int size)
 #endif
 }
 
+/* Считывает целое число и проверяет корректность введённого значения */
 int read_number(const char *prompt, int *number)
 {
     char input[MAX_INPUT_LEN];
@@ -75,6 +81,7 @@ int read_number(const char *prompt, int *number)
     return 1;
 }
 
+/* Считывает число и проверяет, входит ли оно в заданный диапазон */
 int read_number_in_range(const char *prompt, int *number, int min, int max)
 {
     int value;
@@ -84,6 +91,7 @@ int read_number_in_range(const char *prompt, int *number, int min, int max)
     return 1;
 }
 
+/* Загружает названия предметов из файла и сохраняет их в таблице предметов */
 void load_items(void)
 {
     FILE *file = fopen(ITEMS_FILE, "r");
@@ -117,6 +125,7 @@ void load_items(void)
 }
 
 
+/* Прибавляет указанное количество часов и обновляет игровой день */
 void advance_time(int *day, int *hour, int hours)
 {
     *hour += hours;
@@ -127,6 +136,7 @@ void advance_time(int *day, int *hour, int hours)
     }
 }
 
+/* Вычисляет, сколько часов осталось до наступления ночи */
 int hours_until_night(int hour)
 {
     if (hour >= NIGHT_HOUR) return 24 - hour + NIGHT_HOUR;
@@ -135,6 +145,7 @@ int hours_until_night(int hour)
 
 /* Главное меню и подменю */
 
+/* Проверяет персонажа и выводит его характеристики и время */
 void player_print_card(const Player *player, int day, int hour)
 {
     if (!player_exists(player)) return;
@@ -161,6 +172,7 @@ void player_print_card(const Player *player, int day, int hour)
     }
 }
 
+/* Обрабатывает создание или пересоздание персонажа через главное меню */
 void menu_create(Player **player)
 {
     if (*player != NULL)
@@ -184,6 +196,7 @@ void menu_create(Player **player)
     *player = player_create();
 }
 
+/* Показывает действия со временем и выполняет выбранное ожидание или сон */
 void menu_time(int *day, int *hour, Player *player)
 {
     int choice;
@@ -241,6 +254,7 @@ void menu_time(int *day, int *hour, Player *player)
     }
 }
 
+/* Проверяет наличие персонажа и выводит содержимое его инвентаря */
 void menu_inventory(const Player *player)
 {
     if (!player_exists(player)) return;
@@ -252,6 +266,7 @@ void menu_inventory(const Player *player)
     }
 }
 
+/* Проверяет введённые слот и ID, затем помещает предмет в инвентарь */
 void menu_put_item(Player *player)
 {
     if (!player_exists(player)) return;
@@ -271,6 +286,7 @@ void menu_put_item(Player *player)
     printf("В слот %d добавлен: %s\n", slot, player_item_name(item_id));
 }
 
+/* Проверяет номер слота и удаляет предмет из выбранной ячейки инвентаря */
 void menu_drop_slot(Player *player)
 {
     if (!player_exists(player)) return;
@@ -285,6 +301,7 @@ void menu_drop_slot(Player *player)
     player->inventory[slot] = 0;
 }
 
+/* Подсчитывает предметы в инвентаре и определяет самый частый ресурс */
 void menu_favorite(const Player *player)
 {
     if (!player_exists(player)) return;
@@ -320,6 +337,7 @@ void menu_favorite(const Player *player)
     }
 }
 
+/* Ищет предмет по названию и показывает его количество в инвентаре */
 void menu_find_item(const Player *player)
 {
     if (!player_exists(player)) return;
@@ -362,6 +380,7 @@ void menu_find_item(const Player *player)
     printf("\n");
 }
 
+/* Удаляет из инвентаря все предметы с указанным ID */
 void menu_drop_id(Player *player)
 {
     if (!player_exists(player)) return;
@@ -383,6 +402,7 @@ void menu_drop_id(Player *player)
     printf("Очищено слотов: %d\n", cleared);
 }
 
+/* Записывает текущее состояние персонажа и время в файл дневника */
 static void write_diary(const Player *player, int day, int hour)
 {
     FILE *file = fopen(DIARY_FILE, "a");
@@ -410,12 +430,14 @@ static void write_diary(const Player *player, int day, int hour)
     printf("Состояние записано в %s\n", DIARY_FILE);
 }
 
+/* Проверяет персонажа и запускает запись его состояния в дневник */
 void menu_diary(const Player *player, int day, int hour)
 {
     if (!player_exists(player)) return;
     write_diary(player, day, hour);
 }
 
+/* Проверяет, содержится ли слово в строке */
 static int contains_word_ci(const char *line, const char *word)
 {
     size_t word_len = strlen(word);
@@ -476,6 +498,7 @@ static void wrap_word_in_brackets(const char *src, const char *word,
     dest[out] = '\0';
 }
 
+/* Читает старые записи, ищет заданное слово и сохраняет найденные строки в файл */
 static void process_encyclopedia(const char *search_word)
 {
     FILE *in = fopen(SEARCH_FILE, "r");
@@ -529,6 +552,7 @@ static void process_encyclopedia(const char *search_word)
     printf("Результат сохранён в %s\n", OUTPUT_FILE);
 }
 
+/* Запрашивает слово для поиска и запускает расшифровку записей */
 void menu_encyclopedia(void)
 {
     char search_word[MAX_NAME_LEN];
@@ -543,6 +567,7 @@ void menu_encyclopedia(void)
 
 /* Поход по карте */
 
+/* Выводит карту на экран, отмечая героя, руны и игровые клетки */
 static void map_render(const Map *map, const Player *player, int day, int hour)
 {
     if (!map) return;
@@ -569,6 +594,7 @@ static void map_render(const Map *map, const Player *player, int day, int hour)
     putchar('\n');
 }
 
+/* Считывает направление движения героя и преобразует его в координатный шаг */
 static int ask_direction(int *dx, int *dy)
 {
     char input[MAX_INPUT_LEN];
@@ -602,6 +628,7 @@ static int ask_direction(int *dx, int *dy)
 }
 
 /* Возвращает: 1 — штатный выход, 0 — эвакуация */
+/* Запускает игровой цикл приключения и обрабатывает перемещение, эффекты и переходы */
 static int run_adventure(Player *player, int *day, int *hour)
 {
     int floor_number = 1;
@@ -701,6 +728,7 @@ static int run_adventure(Player *player, int *day, int *hour)
     }
 }
 
+/* Проверяет возможность похода и запускает приключение персонажа */
 void menu_adventure(Player *player, int *day, int *hour)
 {
     if (!player_exists(player)) return;

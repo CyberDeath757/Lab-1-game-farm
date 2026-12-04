@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Общие данные */
+
 /* Таблица имён предметов хранится внутри функции, поэтому глобальных переменных нет. */
 static char (*item_names_table(void))[MAX_NAME_LEN]
 {
@@ -15,12 +15,14 @@ static char (*item_names_table(void))[MAX_NAME_LEN]
     return names;
 }
 
+/* Предмета по ID */
 const char *player_item_name(int item_id)
 {
     if (item_id < 0 || item_id >= ITEM_COUNT) return "Неизвестно";
     return item_names_table()[item_id];
 }
 
+/* Изменяет название предмета в таблице, если ID и имя корректны */
 void player_set_item_name(int item_id, const char *name)
 {
     if (item_id < 0 || item_id >= ITEM_COUNT || !name) return;
@@ -28,6 +30,7 @@ void player_set_item_name(int item_id, const char *name)
     item_names_table()[item_id][MAX_NAME_LEN - 1] = '\0';
 }
 
+/* Помск предмета по названию и возвращение его ID. */
 int player_find_item_id(const char *name)
 {
     if (!name) return -1;
@@ -38,6 +41,7 @@ int player_find_item_id(const char *name)
     return -1;
 }
 
+/* Освобождает память, выделенную под персонажа. */
 void player_destroy(Player *player)
 {
     if (!player) return;
@@ -45,6 +49,7 @@ void player_destroy(Player *player)
     free(player);
 }
 
+/* Создан ли персонаж */
 int player_exists(const Player *player)
 {
     if (!player)
@@ -55,6 +60,7 @@ int player_exists(const Player *player)
     return 1;
 }
 
+/* Выделяет память под персонажа, задаёт начальные характеристики и инвентарь */
 Player *player_create(void)
 {
     Player *p = (Player *)malloc(sizeof(Player));
@@ -86,6 +92,7 @@ Player *player_create(void)
     return p;
 }
 
+/* Восстанавливает здоровье и выносливость персонажа до максимума */
 void player_restore_full(Player *player)
 {
     if (!player) return;
@@ -93,12 +100,14 @@ void player_restore_full(Player *player)
     player->stamina = player->max_stamina;
 }
 
+/* Добавляет указанное количество золота персонажу */
 void player_add_gold(Player *player, int amount)
 {
     if (!player || amount <= 0) return;
     player->gold += amount;
 }
 
+/* Снимает с персонажа заданный процент имеющегося золота */
 void player_take_gold_percent(Player *player, int percent)
 {
     if (!player || percent <= 0) return;
@@ -107,6 +116,7 @@ void player_take_gold_percent(Player *player, int percent)
     printf("Списано золота: %d (осталось %d)\n", taken, player->gold);
 }
 
+/* Уменьшает здоровье персонажа на указанное количество урона */
 void player_take_damage(Player *player, int dmg)
 {
     if (!player || dmg <= 0) return;
@@ -114,6 +124,7 @@ void player_take_damage(Player *player, int dmg)
     if (player->hp < 0) player->hp = 0;
 }
 
+/* Проверяет запас выносливости и списывает её при норм количестве */
 int player_spend_stamina(Player *player, int amount)
 {
     if (!player || amount <= 0) return 1;

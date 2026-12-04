@@ -133,6 +133,27 @@ void map_place_runes(Map *map)
     }
 }
 
+/* Прокладывает свободный коридор от героя до лестницы, убирая препятствия на пути */
+static void map_clear_path_to_stairs(Map *map)
+{
+    int x = map->hero_x;
+    int y = map->hero_y;
+
+    while (x != map->stairs_up_x)
+    {
+        x += (map->stairs_up_x > x) ? 1 : -1;
+        if (map->grid[y][x] != STAIRS_UP_CHAR)
+            map->grid[y][x] = FLOOR_CHAR;
+    }
+
+    while (y != map->stairs_up_y)
+    {
+        y += (map->stairs_up_y > y) ? 1 : -1;
+        if (map->grid[y][x] != STAIRS_UP_CHAR)
+            map->grid[y][x] = FLOOR_CHAR;
+    }
+}
+
 Map *map_create(int floor_number)
 {
     Map *map = (Map *)malloc(sizeof(Map));
@@ -171,6 +192,7 @@ Map *map_create(int floor_number)
     map->stairs_down_y = map->hero_y;
 
     map_place_stairs(map);
+    map_clear_path_to_stairs(map);
     map_place_runes(map);
 
     map->floor_number = floor_number;

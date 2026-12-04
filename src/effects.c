@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+/* Сбрасывает эффект и возвращает персонажа в обычное состояние */
 void buff_clear(Buff *buff)
 {
     if (!buff) return;
@@ -9,11 +10,13 @@ void buff_clear(Buff *buff)
     buff->remaining_steps = 0;
 }
 
+/* Проверяет, действует ли сейчас эффект состояния */
 int buff_is_active(const Buff *buff)
 {
     return buff && buff->type != STATUS_HEALTHY && buff->remaining_steps > 0;
 }
 
+/* Название эффекта по его типу */
 static const char *buff_name(StatusEffect type)
 {
     switch (type)
@@ -30,6 +33,7 @@ static const char *buff_name(StatusEffect type)
     }
 }
 
+/* Выводит текущее состояние персонажа и оставшееся время эффекта */
 void buff_print(const Buff *buff)
 {
     if (!buff_is_active(buff))
@@ -40,6 +44,7 @@ void buff_print(const Buff *buff)
     printf("Состояние: %s (осталось шагов: %d)\n",
         buff_name(buff->type), buff->remaining_steps);
 }
+
 
 int buff_try_random(Buff *buff)
 {
@@ -67,21 +72,25 @@ int buff_try_random(Buff *buff)
     return 1;
 }
 
+/* Проверяет, увеличивает ли активный эффект расход выносливости вдвое */
 int buff_doubles_stamina_cost(const Buff *buff)
 {
     return buff_is_active(buff) && buff->type == STATUS_STRAIN;
 }
 
+/* Проверяет, делает ли действующий эффект следующий шаг бесплатным */
 int buff_makes_step_free(const Buff *buff)
 {
     return buff_is_active(buff) && buff->type == STATUS_ENERGIZED;
 }
 
+/* Возвращает количество урона, наносимого эффектом за один шаг */
 int buff_damage_per_step(const Buff *buff)
 {
     return (buff_is_active(buff) && buff->type == STATUS_POISON) ? 2 : 0;
 }
 
+/* Уменьшает длительность эффекта и сбрасывает его после завершения */
 void buff_tick(Buff *buff)
 {
     if (!buff_is_active(buff)) return;
