@@ -23,6 +23,13 @@
 #define ENTITY_TROPHY_CHANCE 25
 #define ENTITY_MONSTER_GOLD 10
 #define ENTITY_BLOOD_HP_PERCENT 10
+#define ENTITY_SPECIAL_COUNT 4
+#define ENTITY_PERCENT_BASE 100
+#define ENTITY_FREE_CELL_ATTEMPTS 500
+#define ENTITY_FOUNTAIN_EFFECT_COUNT 4
+#define ENTITY_MIN_ATTACK 1
+#define ENTITY_MIN_DEFENSE 0
+#define ENTITY_MIN_HP 1
 
 /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
 /* Типы объектов, которые размещаются на этаже */
