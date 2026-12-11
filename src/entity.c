@@ -173,7 +173,10 @@ static int entity_add_item(Player *player, int item_id)
 /* Перемещает героя на клетку использованного объекта */
 static void entity_move_hero(Map *map, const Entity *entity)
 {
-    if (map->grid[map->hero_y][map->hero_x] == HERO_CHAR)
+    if (map->hero_x == map->stairs_down_x &&
+        map->hero_y == map->stairs_down_y)
+        map->grid[map->hero_y][map->hero_x] = STAIRS_DOWN_CHAR;
+    else if (map->grid[map->hero_y][map->hero_x] == HERO_CHAR)
         map->grid[map->hero_y][map->hero_x] = FLOOR_CHAR;
     map->hero_x = entity->x;
     map->hero_y = entity->y;
