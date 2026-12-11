@@ -585,7 +585,6 @@ static void map_render(const Map *map, const Player *player, int day, int hour, 
     buff_print(&player->buff);
     /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     printf("Атака: %d | Защита: %d\n", player->attack, player->defense);
-    printf("Последнее событие: %s\n", event_message);
     /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     printf("W/A/S/D — шаг, Q — домой (только на D), ^ — руна-телепорт\n\n");
 
@@ -603,7 +602,11 @@ static void map_render(const Map *map, const Player *player, int day, int hour, 
     putchar('\n');
 }
 
-/* Считывает направление движения героя и преобразует его в координатный шаг */
+/* Считывает направление движения героя и преобраз
+    /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+    printf("Последнее событие: %s\n", event_message);
+    /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+ует его в координатный шаг */
 static int ask_direction(int *dx, int *dy)
 {
     char input[MAX_INPUT_LEN];
