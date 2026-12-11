@@ -573,7 +573,10 @@ void menu_encyclopedia(void)
 /* Поход по карте */
 
 /* Выводит карту на экран, отмечая героя, руны и игровые клетки */
-static void map_render(const Map *map, const Player *player, int day, int hour, const char *event_message)
+/* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+/* Выводит карту, характеристики игрока и последнее событие похода */
+static void map_render(const Map *map, const Player *player, int day, int hour,
+    const char *event_message)
 {
     if (!map) return;
 
@@ -583,9 +586,7 @@ static void map_render(const Map *map, const Player *player, int day, int hour, 
         player->stamina, player->max_stamina,
         player->gold, map->floor_number, day, hour);
     buff_print(&player->buff);
-    /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     printf("Атака: %d | Защита: %d\n", player->attack, player->defense);
-    /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     printf("W/A/S/D — шаг, Q — домой (только на D), ^ — руна-телепорт\n\n");
 
     for (int y = 0; y < map->height; y++)
@@ -600,13 +601,11 @@ static void map_render(const Map *map, const Player *player, int day, int hour, 
         putchar('\n');
     }
     putchar('\n');
-}
-
-/* Считывает направление движения героя и преобраз
-    /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     printf("Последнее событие: %s\n", event_message);
-    /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
-ует его в координатный шаг */
+}
+/* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+
+/* Считывает направление движения героя и преобразует его в координатный шаг */
 static int ask_direction(int *dx, int *dy)
 {
     char input[MAX_INPUT_LEN];
