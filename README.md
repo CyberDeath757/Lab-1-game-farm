@@ -29,7 +29,7 @@
 ## Сборка в Windows (из корня проекта)
 
 ```cmd
-gcc src\\main.c src\\utils.c src\\player.c src\\map.c src\\effects.c src\\entity.c -o main.exe
+gcc src\main.c src\utils.c src\player.c src\map.c src\effects.c src\entity.c -o main.exe
 main.exe
 ```
 
