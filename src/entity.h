@@ -30,6 +30,8 @@
 #define ENTITY_MIN_ATTACK 1
 #define ENTITY_MIN_DEFENSE 0
 #define ENTITY_MIN_HP 1
+#define ENTITY_MIN_DAMAGE 1
+#define ENTITY_TROPHY_ITEM_ID 9
 
 /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
 /* Типы объектов, которые размещаются на этаже */
