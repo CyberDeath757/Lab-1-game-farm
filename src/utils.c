@@ -166,6 +166,9 @@ void player_print_card(const Player *player, int day, int hour)
     printf("Игровое время: День %d, %02d:00\n", day, hour);
     printf("Реальное время: %s\n", timebuf);
     buff_print(&player->buff);
+    /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+    printf("Атака: %d | Защита: %d\\n", player->attack, player->defense);
+    /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     printf("Инвентарь:\n");
     for (int i = 0; i < INVENTORY_SIZE; i++)
     {
@@ -580,6 +583,10 @@ static void map_render(const Map *map, const Player *player, int day, int hour, 
         player->stamina, player->max_stamina,
         player->gold, map->floor_number, day, hour);
     buff_print(&player->buff);
+    /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+    printf("Атака: %d | Защита: %d\\n", player->attack, player->defense);
+    printf("Последнее событие: %s\\n", event_message);
+    /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     printf("W/A/S/D — шаг, Q — домой (только на D), ^ — руна-телепорт\n\n");
 
     for (int y = 0; y < map->height; y++)
