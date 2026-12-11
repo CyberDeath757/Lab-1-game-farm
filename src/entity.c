@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+
 /* Увеличивает характеристики объекта в зависимости от номера этажа */
 static int entity_scale_value(int value, int floor_number)
 {
@@ -17,7 +19,7 @@ static int entity_find_free_cell(const Map *map, int *x, int *y)
     {
         int px = 1 + rand() % (map->width - 2);
         int py = 1 + rand() % (map->height - 2);
-        if (map->grid[py][px] == FLOOR_CHAR)
+        if (map->grid[py][px] == FLOOR_CHAR && !map->runes[py][px])
         {
             *x = px;
             *y = py;
@@ -29,7 +31,7 @@ static int entity_find_free_cell(const Map *map, int *x, int *y)
     {
         for (int px = 1; px < map->width - 1; px++)
         {
-            if (map->grid[py][px] == FLOOR_CHAR)
+            if (map->grid[py][px] == FLOOR_CHAR && !map->runes[py][px])
             {
                 *x = px;
                 *y = py;
