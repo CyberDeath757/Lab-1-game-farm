@@ -1,5 +1,6 @@
 #include "utils.h"
 #include "effects.h"
+#include "entity.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -569,7 +570,7 @@ void menu_encyclopedia(void)
 /* Поход по карте */
 
 /* Выводит карту на экран, отмечая героя, руны и игровые клетки */
-static void map_render(const Map *map, const Player *player, int day, int hour)
+static void map_render(const Map *map, const Player *player, int day, int hour, const char *event_message)
 {
     if (!map) return;
 
@@ -630,119 +631,135 @@ static int ask_direction(int *dx, int *dy)
 
 /* Возвращает: 1 — штатный выход, 0 — эвакуация */
 /* Запускает игровой цикл приключения и обрабатывает перемещение, эффекты и переходы */
+/* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+/* Записывает краткий отчёт о завершённом походе в дневник */
+static void adventure_write_report(int day, int floor_number, int resources, int monsters)
+{
+    FILE *file = fopen(DIARY_FILE, "a");
+    if (!file)
+    {
+        printf("Ошибка: не удалось записать отчёт в %s\\n", DIARY_FILE);
+        return;
+    }
+    fprintf(file, "===== Отчёт о походе =====\\nДень: %d | Этаж: %d\\nРесурсов добыто: %d | Монстров побеждено: %d\\n\\n",
+        day, floor_number, resources, monsters);
+    fclose(file);
+}
+
+/* Запускает игровой цикл приключения с отдельными фазами ввода, обновления и отрисовки */
 static int run_adventure(Player *player, int *day, int *hour)
 {
-    int floor_number = 1;
+    int floor_number = 1, resources = 0, monsters = 0;
+    char event_message[MAX_INPUT_LEN] = "Поход начался";
     Map *map = map_create(floor_number);
+    Entity *entities = NULL;
+    int count = 0;
     if (!map) return 0;
+    if (!entity_generate(map, floor_number, &entities, &count))
+    {
+        map_destroy(map);
+        return 0;
+    }
     player->x = map->hero_x;
     player->y = map->hero_y;
 
     while (1)
     {
-        map_render(map, player, *day, *hour);
-
+        map_render(map, player, *day, *hour, event_message);
         int dx, dy;
         int dir = ask_direction(&dx, &dy);
 
         if (dir == 0)
         {
-            if (map_hero_on_exit(map))
+            if (!map_hero_on_exit(map))
             {
-                printf("Вы вышли из приключения штатно, золото при вас.\n");
-                map_destroy(map);
-                return 1;
+                printf("Домой можно вернуться только с лестницы D.\\n");
+                continue;
             }
-            printf("Домой можно вернуться только с лестницы D.\n");
-            continue;
+            entity_destroy(&entities, &count);
+            map_destroy(map);
+            adventure_write_report(*day, floor_number, resources, monsters);
+            printf("Вы вышли из приключения штатно, золото при вас.\\n");
+            return 1;
         }
         if (dir < 0) continue;
 
+        /* UPDATE: проверяем сущность на целевой клетке до обычного перемещения */
+        int tx = map->hero_x + dx, ty = map->hero_y + dy;
+        int index = entity_find(entities, count, tx, ty);
+        if (index >= 0)
+        {
+            if (!player_spend_stamina(player, 2))
+            {
+                snprintf(event_message, sizeof(event_message), "Не хватает выносливости");
+                goto evacuation;
+            }
+            int alive = entity_interact(player, map, &entities[index],
+                floor_number, event_message, sizeof(event_message), &resources, &monsters);
+            if (!alive || player->hp <= 0 || player->stamina <= 0)
+                goto evacuation;
+            int poison = buff_damage_per_step(&player->buff);
+            if (poison) player_take_damage(player, poison);
+            buff_tick(&player->buff);
+            if (player->hp <= 0) goto evacuation;
+            continue;
+        }
+
+        /* Обычное перемещение сохраняет правила предыдущей лабораторной */
         int move_result = map_try_move(map, dx, dy);
-        if (move_result == 0) continue;
+        if (!move_result) continue;
         player->x = map->hero_x;
         player->y = map->hero_y;
+        int cost = STEP_STAMINA_COST;
+        if (buff_doubles_stamina_cost(&player->buff)) cost *= 2;
+        if (buff_makes_step_free(&player->buff)) cost = 0;
+        if (cost && !player_spend_stamina(player, cost)) goto evacuation;
+        if (cost && player->stamina <= 0) goto evacuation;
 
-        int stamina_cost = STEP_STAMINA_COST;
-        if (buff_doubles_stamina_cost(&player->buff)) stamina_cost *= 2;
-        if (buff_makes_step_free(&player->buff)) stamina_cost = 0;
-
-        if (stamina_cost > 0 && !player_spend_stamina(player, stamina_cost))
+        int damage = buff_damage_per_step(&player->buff);
+        if (damage)
         {
-            printf("Выносливость на нуле — вы падаете без сил!\n");
-            player_take_gold_percent(player, 50);
-            map_destroy(map);
-            return 0;
+            player_take_damage(player, damage);
+            snprintf(event_message, sizeof(event_message), "Отравление: -%d HP", damage);
         }
-
-        if (stamina_cost > 0 && player->stamina <= 0)
-        {
-            printf("Выносливость закончилась — вас эвакуируют!\n");
-            player_take_gold_percent(player, 50);
-            map_destroy(map);
-            return 0;
-        }
-
-        int dmg = buff_damage_per_step(&player->buff);
-        if (dmg > 0)
-        {
-            player_take_damage(player, dmg);
-            printf("Отравление: -%d HP\n", dmg);
-        }
-
+        else snprintf(event_message, sizeof(event_message), "Вы сделали шаг");
         buff_tick(&player->buff);
         buff_try_random(&player->buff);
-
-        if (player->hp <= 0)
-        {
-            printf("Вы потеряли сознание! Спасатели доставили вас домой.\n");
-            player_take_gold_percent(player, 50);
-            map_destroy(map);
-            return 0;
-        }
+        if (player->hp <= 0) goto evacuation;
 
         if (move_result == 2)
         {
-            int floor_cost = FLOOR_STAMINA_COST;
-
-            if (!player_spend_stamina(player, floor_cost))
-            {
-                printf("Не хватило сил на переход этажа — вы падаете!\n");
-                player_take_gold_percent(player, 50);
-                map_destroy(map);
-                return 0;
-            }
-
-            if (player->stamina <= 0)
-            {
-                printf("Выносливость закончилась после перехода — вас эвакуируют!\n");
-                player_take_gold_percent(player, 50);
-                map_destroy(map);
-                return 0;
-            }
-
+            if (!player_spend_stamina(player, FLOOR_STAMINA_COST) || player->stamina <= 0)
+                goto evacuation;
             advance_time(day, hour, 1);
-            int reward = GOLD_BASE_MULT * floor_number;
-            player_add_gold(player, reward);
-            printf("Этаж пройден! Награда: %d золота, время +1 ч.\n", reward);
+            player_add_gold(player, GOLD_BASE_MULT * floor_number);
+            if (*hour == NIGHT_HOUR) goto evacuation;
 
-            if (*hour == NIGHT_HOUR)
-            {
-                printf("Наступило 02:00 — вы засыпаете прямо на карте!\n");
-                player_take_gold_percent(player, 50);
-                map_destroy(map);
-                return 0;
-            }
-
-            floor_number++;
+            entity_destroy(&entities, &count);
             map_destroy(map);
+            floor_number++;
+            entity_reset_floor_effects(player);
             map = map_create(floor_number);
             if (!map) return 0;
+            if (!entity_generate(map, floor_number, &entities, &count))
+            {
+                map_destroy(map);
+                return 0;
+            }
             player->x = map->hero_x;
             player->y = map->hero_y;
         }
     }
+
+evacuation:
+    printf("Приключение завершено: обморок или нехватка выносливости.\\n");
+    player_take_gold_percent(player, 50);
+    entity_destroy(&entities, &count);
+    map_destroy(map);
+    adventure_write_report(*day, floor_number, resources, monsters);
+    return 0;
 }
+/* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
 
 /* Проверяет возможность похода и запускает приключение персонажа */
 void menu_adventure(Player *player, int *day, int *hour)
