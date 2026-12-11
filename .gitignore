@@ -1,7 +1,15 @@
-main
-.exe
-.o
-.out
+# Сборка
+*.exe
+*.o
+*.out
+*.obj
+*.pdb
+*.ilk
+
+# Среда разработки
 .vs/
-diary.txt
-output.txt
+.vscode/
+
+# Игровые результаты
+data/diary.txt
+data/output.txt
