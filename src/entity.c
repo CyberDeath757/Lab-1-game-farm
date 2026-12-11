@@ -8,14 +8,14 @@
 /* Увеличивает характеристики объекта в зависимости от номера этажа */
 static int entity_scale_value(int value, int floor_number)
 {
-    int percent = 100 + (floor_number - 1) * ENTITY_FLOOR_GROWTH_PERCENT;
-    return value * percent / 100;
+    int percent = ENTITY_PERCENT_BASE + (floor_number - 1) * ENTITY_FLOOR_GROWTH_PERCENT;
+    return value * percent / ENTITY_PERCENT_BASE;
 }
 
 /* Находит свободную клетку для размещения нового объекта */
 static int entity_find_free_cell(const Map *map, int *x, int *y)
 {
-    for (int attempt = 0; attempt < 500; attempt++)
+    for (int attempt = 0; attempt < ENTITY_FREE_CELL_ATTEMPTS; attempt++)
     {
         int px = 1 + rand() % (map->width - 2);
         int py = 1 + rand() % (map->height - 2);
@@ -76,7 +76,7 @@ int entity_generate(Map *map, int floor_number, Entity **entities, int *count)
         }
     }
 
-    int capacity = resource_count + 4;
+    int capacity = resource_count + ENTITY_SPECIAL_COUNT;
     Entity *array = (Entity *)calloc((size_t)capacity, sizeof(Entity));
     if (!array)
     {
@@ -103,15 +103,15 @@ int entity_generate(Map *map, int floor_number, Entity **entities, int *count)
         }
     }
 
-    const EntityType types[4] = {
+    const EntityType types[ENTITY_SPECIAL_COUNT] = {
         ENT_HEAL, ENT_MONSTER, ENT_FOUNTAIN, ENT_BLOOD
     };
-    const char symbols[4] = {
+    const char symbols[ENTITY_SPECIAL_COUNT] = {
         ENTITY_HEAL_CHAR, ENTITY_MONSTER_CHAR,
         ENTITY_FOUNTAIN_CHAR, ENTITY_BLOOD_CHAR
     };
 
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < ENTITY_SPECIAL_COUNT; i++)
     {
         int x, y;
         if (!entity_find_free_cell(map, &x, &y)) continue;
@@ -277,7 +277,7 @@ int entity_interact(Player *player, Map *map, Entity *entity,
 
     case ENT_FOUNTAIN:
     {
-        int effect = rand() % 4;
+        int effect = rand() % ENTITY_FOUNTAIN_EFFECT_COUNT;
         if (effect == 0)
         {
             player->attack += ENTITY_FOUNTAIN_CHANGE;
@@ -293,14 +293,14 @@ int entity_interact(Player *player, Map *map, Entity *entity,
         else if (effect == 2)
         {
             player->attack -= ENTITY_FOUNTAIN_CHANGE;
-            if (player->attack < 1) player->attack = 1;
+            if (player->attack < ENTITY_MIN_ATTACK) player->attack = ENTITY_MIN_ATTACK;
             snprintf(event, (size_t)event_size, "Фонтан ослабил атаку на %d",
                 ENTITY_FOUNTAIN_CHANGE);
         }
         else
         {
             player->defense -= ENTITY_FOUNTAIN_CHANGE;
-            if (player->defense < 0) player->defense = 0;
+            if (player->defense < ENTITY_MIN_DEFENSE) player->defense = ENTITY_MIN_DEFENSE;
             snprintf(event, (size_t)event_size, "Фонтан ослабил защиту на %d",
                 ENTITY_FOUNTAIN_CHANGE);
         }
@@ -312,7 +312,7 @@ int entity_interact(Player *player, Map *map, Entity *entity,
     case ENT_BLOOD:
         player->hp = (player->hp + 1) / 2;
         player->max_hp += player->max_hp * ENTITY_BLOOD_HP_PERCENT / 100;
-        if (player->max_hp <= 0) player->max_hp = 1;
+        if (player->max_hp < ENTITY_MIN_HP) player->max_hp = ENTITY_MIN_HP;
         if (player->hp > player->max_hp) player->hp = player->max_hp;
         entity_move_hero(map, entity);
         entity->is_alive = 0;
