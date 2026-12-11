@@ -189,7 +189,7 @@ static void entity_move_hero(Map *map, const Entity *entity)
 static int entity_calculate_damage(int attack, int defense)
 {
     int damage = attack - defense / 2;
-    return damage < 1 ? 1 : damage;
+    return damage < ENTITY_MIN_DAMAGE ? ENTITY_MIN_DAMAGE : damage;
 }
 
 /* Обрабатывает добычу, лечение, бой и объекты варианта № 2 */
@@ -248,9 +248,9 @@ int entity_interact(Player *player, Map *map, Entity *entity,
             entity->is_alive = 0;
             map->grid[entity->y][entity->x] = FLOOR_CHAR;
             player_add_gold(player, ENTITY_MONSTER_GOLD * floor_number);
-            if (rand() % 100 < ENTITY_TROPHY_CHANCE)
+            if (rand() % ENTITY_PERCENT_BASE < ENTITY_TROPHY_CHANCE)
             {
-                if (entity_add_item(player, 9))
+                if (entity_add_item(player, ENTITY_TROPHY_ITEM_ID))
                     snprintf(event, (size_t)event_size,
                         "Монстр побеждён: +%d золота, трофей %s",
                         ENTITY_MONSTER_GOLD * floor_number, player_item_name(9));
