@@ -85,6 +85,11 @@ Player *player_create(void)
     p->stamina = BASE_MAX_STAMINA;
     p->gold = START_GOLD;
 
+    /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+    p->attack = BASE_ATTACK;
+    p->defense = BASE_DEFENSE;
+    /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+
     int start[INVENTORY_SIZE] = { 4, 6, 0, 2, 0, 3, 8, 0, 1, 0 };
     memcpy(p->inventory, start, sizeof(start));
 
