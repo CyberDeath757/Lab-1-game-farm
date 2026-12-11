@@ -85,6 +85,14 @@ Player *player_create(void)
     p->stamina = BASE_MAX_STAMINA;
     p->gold = START_GOLD;
 
+    /* Начало изменений ЛР6 */
+    /* ЛР6: задаём начальную силу удара и защиту */
+    p->attack = BASE_ATTACK;
+    p->defense = BASE_DEFENSE;
+    p->floor_attack_bonus = 0;
+    p->floor_defense_bonus = 0;
+    /* Конец изменений ЛР6 */
+
     int start[INVENTORY_SIZE] = { 4, 6, 0, 2, 0, 3, 8, 0, 1, 0 };
     memcpy(p->inventory, start, sizeof(start));
 
@@ -132,4 +140,3 @@ int player_spend_stamina(Player *player, int amount)
     player->stamina -= amount;
     return 1;
 }
-

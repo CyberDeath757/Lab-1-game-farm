@@ -14,6 +14,10 @@
 #define BASE_MAX_STAMINA 50
 #define START_GOLD 50
 
+/* ЛР6: начальные боевые характеристики */
+#define BASE_ATTACK 5
+#define BASE_DEFENSE 2
+
 /* Структура игрока и операции над ней */
 typedef struct Player {
     char name[MAX_NAME_LEN];
@@ -25,6 +29,14 @@ typedef struct Player {
     int x, y;
     int inventory[INVENTORY_SIZE];
     Buff buff;
+
+    /* Начало изменений ЛР6 */
+    /* ЛР6: базовые боевые характеристики и временные бонусы этажа */
+    int attack;
+    int defense;
+    int floor_attack_bonus;
+    int floor_defense_bonus;
+    /* Конец изменений ЛР6 */
 } Player;
 
 void player_destroy(Player *player);
