@@ -17,6 +17,7 @@
 /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
 #define BASE_ATTACK 5
 #define BASE_DEFENSE 2
+/* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
 
 /* Структура игрока и операции над ней */
 typedef struct Player {
@@ -26,9 +27,10 @@ typedef struct Player {
     int stamina;
     int max_stamina;
     int gold;
-    /* ЛР 6: базовые боевые характеристики героя */
+    /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     int attack;
     int defense;
+    /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     int x, y;
     int inventory[INVENTORY_SIZE];
     Buff buff;
@@ -46,7 +48,5 @@ int player_spend_stamina(Player *player, int amount);
 const char *player_item_name(int item_id);
 void player_set_item_name(int item_id, const char *name);
 int player_find_item_id(const char *name);
-
-/* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
 
 #endif
