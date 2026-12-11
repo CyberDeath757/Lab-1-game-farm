@@ -685,6 +685,7 @@ static int run_adventure(Player *player, int *day, int *hour)
             }
             entity_destroy(&entities, &count);
             map_destroy(map);
+            entity_reset_floor_effects(player);
             adventure_write_report(*day, floor_number, resources, monsters);
             printf("Вы вышли из приключения штатно, золото при вас.\n");
             return 1;
@@ -765,6 +766,7 @@ evacuation:
     player_take_gold_percent(player, 50);
     entity_destroy(&entities, &count);
     map_destroy(map);
+    entity_reset_floor_effects(player);
     adventure_write_report(*day, floor_number, resources, monsters);
     return 0;
 }
