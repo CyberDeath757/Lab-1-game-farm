@@ -4,6 +4,8 @@
 #include "map.h"
 #include "player.h"
 
+/* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
+
 #define ENTITY_TREE_CHAR 'T'
 #define ENTITY_ROCK_CHAR 'R'
 #define ENTITY_HEAL_CHAR '+'
@@ -33,7 +35,6 @@
 #define ENTITY_MIN_DAMAGE 1
 #define ENTITY_TROPHY_ITEM_ID 9
 
-/* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
 /* Типы объектов, которые размещаются на этаже */
 typedef enum EntityType {
     ENT_TREE,
@@ -65,5 +66,7 @@ int entity_interact(Player *player, Map *map, Entity *entity,
     int floor_number, char *event, int event_size,
     int *resources_collected, int *monsters_defeated);
 void entity_reset_floor_effects(Player *player);
+
+/* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
 
 #endif
