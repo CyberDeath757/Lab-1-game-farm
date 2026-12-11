@@ -167,7 +167,7 @@ void player_print_card(const Player *player, int day, int hour)
     printf("Реальное время: %s\n", timebuf);
     buff_print(&player->buff);
     /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
-    printf("Атака: %d | Защита: %d\\n", player->attack, player->defense);
+    printf("Атака: %d | Защита: %d\n", player->attack, player->defense);
     /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     printf("Инвентарь:\n");
     for (int i = 0; i < INVENTORY_SIZE; i++)
@@ -584,8 +584,8 @@ static void map_render(const Map *map, const Player *player, int day, int hour, 
         player->gold, map->floor_number, day, hour);
     buff_print(&player->buff);
     /* ===== НАЧАЛО КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
-    printf("Атака: %d | Защита: %d\\n", player->attack, player->defense);
-    printf("Последнее событие: %s\\n", event_message);
+    printf("Атака: %d | Защита: %d\n", player->attack, player->defense);
+    printf("Последнее событие: %s\n", event_message);
     /* ===== КОНЕЦ КОДА ЛАБОРАТОРНОЙ РАБОТЫ № 6 ===== */
     printf("W/A/S/D — шаг, Q — домой (только на D), ^ — руна-телепорт\n\n");
 
@@ -645,10 +645,10 @@ static void adventure_write_report(int day, int floor_number, int resources, int
     FILE *file = fopen(DIARY_FILE, "a");
     if (!file)
     {
-        printf("Ошибка: не удалось записать отчёт в %s\\n", DIARY_FILE);
+        printf("Ошибка: не удалось записать отчёт в %s\n", DIARY_FILE);
         return;
     }
-    fprintf(file, "===== Отчёт о походе =====\\nДень: %d | Этаж: %d\\nРесурсов добыто: %d | Монстров побеждено: %d\\n\\n",
+    fprintf(file, "===== Отчёт о походе =====\nДень: %d | Этаж: %d\nРесурсов добыто: %d | Монстров побеждено: %d\n\n",
         day, floor_number, resources, monsters);
     fclose(file);
 }
@@ -680,13 +680,13 @@ static int run_adventure(Player *player, int *day, int *hour)
         {
             if (!map_hero_on_exit(map))
             {
-                printf("Домой можно вернуться только с лестницы D.\\n");
+                printf("Домой можно вернуться только с лестницы D.\n");
                 continue;
             }
             entity_destroy(&entities, &count);
             map_destroy(map);
             adventure_write_report(*day, floor_number, resources, monsters);
-            printf("Вы вышли из приключения штатно, золото при вас.\\n");
+            printf("Вы вышли из приключения штатно, золото при вас.\n");
             return 1;
         }
         if (dir < 0) continue;
@@ -759,7 +759,7 @@ static int run_adventure(Player *player, int *day, int *hour)
     }
 
 evacuation:
-    printf("Приключение завершено: обморок или нехватка выносливости.\\n");
+    printf("Приключение завершено: обморок или нехватка выносливости.\n");
     player_take_gold_percent(player, 50);
     entity_destroy(&entities, &count);
     map_destroy(map);
