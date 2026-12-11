@@ -703,6 +703,8 @@ static int run_adventure(Player *player, int *day, int *hour)
             }
             int alive = entity_interact(player, map, &entities[index],
                 floor_number, event_message, sizeof(event_message), &resources, &monsters);
+            player->x = map->hero_x;
+            player->y = map->hero_y;
             if (!alive || player->hp <= 0 || player->stamina <= 0)
                 goto evacuation;
             int poison = buff_damage_per_step(&player->buff);
