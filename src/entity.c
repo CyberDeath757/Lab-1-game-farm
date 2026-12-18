@@ -202,6 +202,7 @@ static void entity_move_player_to(Map *map, Player *player, int x, int y)
 }
 
 /* Выполняет пошаговый бой с монстром */
+/* ЛР7: считаем max_dealt/max_taken и передаём в stats_record_damage */
 static EntityResult entity_fight(Entity *entity, Player *player, int floor_number,
     char *message, size_t message_size)
 {
@@ -209,19 +210,26 @@ static EntityResult entity_fight(Entity *entity, Player *player, int floor_numbe
     int player_defense = player->defense + player->floor_defense_bonus;
     int total_player_damage = 0;
     int total_monster_damage = 0;
+    int max_dealt = 0;
+    int max_taken = 0;
 
     while (entity->hp > 0 && player->hp > 0)
     {
         int damage = entity_calculate_damage(player_attack, entity->defense);
         entity->hp -= damage;
         total_player_damage += damage;
+        if (damage > max_dealt) max_dealt = damage;
 
         if (entity->hp <= 0) break;
 
         damage = entity_calculate_damage(entity->attack, player_defense);
         player_take_damage(player, damage);
         total_monster_damage += damage;
+        if (damage > max_taken) max_taken = damage;
     }
+
+    /* ЛР7: фиксируем максимальный урон за удар в статистике */
+    stats_record_damage(&player->stats, max_dealt, max_taken);
 
     if (player->hp <= 0)
     {

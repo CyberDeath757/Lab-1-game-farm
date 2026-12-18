@@ -1,6 +1,9 @@
-#include "effects.h"
-#include <stdlib.h>
+#include "entity.h"
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "effects.h"
+
 
 /* Сбрасывает эффект и возвращает персонажа в обычное состояние */
 void buff_clear(Buff *buff)

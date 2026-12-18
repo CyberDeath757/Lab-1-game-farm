@@ -1,6 +1,8 @@
 #include "utils.h"
 #include "effects.h"
 #include "entity.h"
+#include "save.h"
+#include "floorlog.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -89,6 +91,34 @@ int read_number_in_range(const char *prompt, int *number, int min, int max)
     if (!read_number(prompt, &value)) return 0;
     if (value < min || value > max) return 0;
     *number = value;
+    return 1;
+}
+
+/* ЛР7: чтение пункта меню с поддержкой клавиш S/L/P */
+int read_menu_choice(const char *prompt, int *choice)
+{
+    char input[MAX_INPUT_LEN];
+    printf("%s", prompt);
+    if (!read_text(input, sizeof(input))) return 0;
+
+    char *p = input;
+    while (*p == ' ' || *p == '\t') p++;
+
+    if ((p[0] == 's' || p[0] == 'S') && p[1] == '\0')
+    { *choice = MENU_SAVE; return 1; }
+    if ((p[0] == 'l' || p[0] == 'L') && p[1] == '\0')
+    { *choice = MENU_LOAD; return 1; }
+    if ((p[0] == 'p' || p[0] == 'P') && p[1] == '\0')
+    { *choice = MENU_STATS; return 1; }
+
+    char *end;
+    errno = 0;
+    long value = strtol(p, &end, 10);
+    while (*end == ' ' || *end == '\t') end++;
+    if (p == end || *end != '\0' || errno == ERANGE ||
+        value < -2147483647L - 1 || value > 2147483647L)
+        return 0;
+    *choice = (int)value;
     return 1;
 }
 
@@ -653,10 +683,17 @@ static int ask_direction(int *dx, int *dy)
     }
 }
 
-/* Записывает отчёт и освобождает память текущего этажа */
+/*
+ * ЛР7: очистка этажа.
+ * Рекорд скорости этажа здесь НЕ пишется (иначе эвакуация затирала бы
+ * рекорд). Он фиксируется в run_adventure только при переходе на этаж.
+ */
 static void adventure_cleanup(Map **map, Entity **entities, int *entity_count,
-    int day, int floor_number, int resources_collected, int monsters_defeated)
+    int day, int floor_number, int resources_collected, int monsters_defeated,
+    FloorLog *floor_log)
 {
+    if (floor_log && floor_log->active)
+        floorlog_close(floor_log);
     entity_write_trip_diary(day, floor_number,
         resources_collected, monsters_defeated);
     entity_destroy(entities, entity_count);
@@ -733,6 +770,16 @@ static int run_adventure(Player *player, int *day, int *hour)
     player->x = map->hero_x;
     player->y = map->hero_y;
 
+    /* ЛР7: инициализация статистики и хронометража этажа */
+    stats_update_max_floor(&player->stats, floor_number);
+    time_t floor_start = time(NULL);
+    FloorLog floor_log;
+    floorlog_open(&floor_log, player->name, floor_number);
+    char log_buf[256];
+    snprintf(log_buf, sizeof(log_buf), "Появились на клетке (%d, %d)",
+        map->hero_x, map->hero_y);
+    floorlog_event(&floor_log, log_buf);
+
     while (1)
     {
         map_render(map, player, *day, *hour,
@@ -747,7 +794,8 @@ static int run_adventure(Player *player, int *day, int *hour)
             {
                 printf("Вы вышли из приключения штатно, золото при вас.\n");
                 adventure_cleanup(&map, &entities, &entity_count,
-                    *day, floor_number, resources_collected, monsters_defeated);
+                    *day, floor_number, resources_collected,
+                    monsters_defeated, &floor_log);
                 return 1;
             }
             printf("Домой можно вернуться только с лестницы D.\n");
@@ -774,10 +822,36 @@ static int run_adventure(Player *player, int *day, int *hour)
             EntityResult result = entity_interact(target, player, map,
                 floor_number, last_event, sizeof(last_event));
 
+            /* ЛР7: статистика и лог по результату взаимодействия */
             if (result == ENTITY_RESULT_RESOURCE_COLLECTED)
+            {
                 resources_collected++;
+                if (target->type == ENT_TREE)
+                {
+                    stats_add_tree(&player->stats);
+                    snprintf(log_buf, sizeof(log_buf), "Добыт ресурс: Дерево");
+                }
+                else if (target->type == ENT_ROCK)
+                {
+                    stats_add_rock(&player->stats);
+                    snprintf(log_buf, sizeof(log_buf), "Добыт ресурс: Камень");
+                }
+                floorlog_event(&floor_log, log_buf);
+            }
+            if (result == ENTITY_RESULT_HEAL)
+            {
+                stats_add_heal(&player->stats);
+                floorlog_event(&floor_log, "Собрана аптечка");
+            }
             if (result == ENTITY_RESULT_MONSTER_KILLED)
+            {
                 monsters_defeated++;
+                stats_add_monster(&player->stats);
+                int reward = ENTITY_MONSTER_GOLD_BASE * floor_number;
+                snprintf(log_buf, sizeof(log_buf),
+                    "Побеждён монстр, получено %d золота", reward);
+                floorlog_event(&floor_log, log_buf);
+            }
 
             player->x = map->hero_x;
             player->y = map->hero_y;
@@ -789,7 +863,8 @@ static int run_adventure(Player *player, int *day, int *hour)
                     player_take_gold_percent(player, 50);
                 printf("Приключение завершено экстренной эвакуацией.\n");
                 adventure_cleanup(&map, &entities, &entity_count,
-                    *day, floor_number, resources_collected, monsters_defeated);
+                    *day, floor_number, resources_collected,
+                    monsters_defeated, &floor_log);
                 return 0;
             }
             continue;
@@ -801,10 +876,21 @@ static int run_adventure(Player *player, int *day, int *hour)
         player->x = map->hero_x;
         player->y = map->hero_y;
 
+        /* ЛР7: учёт шага и запись в лог */
+        stats_add_step(&player->stats);
+        const char *dir_name = "неизвестно";
+        if (dy == -1) dir_name = "север";
+        else if (dy == 1) dir_name = "юг";
+        else if (dx == -1) dir_name = "запад";
+        else if (dx == 1) dir_name = "восток";
+        snprintf(log_buf, sizeof(log_buf), "Шаг на %s", dir_name);
+        floorlog_event(&floor_log, log_buf);
+
         if (!adventure_process_step(player))
         {
             adventure_cleanup(&map, &entities, &entity_count,
-                *day, floor_number, resources_collected, monsters_defeated);
+                *day, floor_number, resources_collected,
+                monsters_defeated, &floor_log);
             return 0;
         }
 
@@ -817,14 +903,16 @@ static int run_adventure(Player *player, int *day, int *hour)
                 printf("Не хватило сил на переход этажа — вы падаете!\n");
                 player_take_gold_percent(player, 50);
                 adventure_cleanup(&map, &entities, &entity_count,
-                    *day, floor_number, resources_collected, monsters_defeated);
+                    *day, floor_number, resources_collected,
+                    monsters_defeated, &floor_log);
                 return 0;
             }
 
             if (!adventure_check_stamina(player))
             {
                 adventure_cleanup(&map, &entities, &entity_count,
-                    *day, floor_number, resources_collected, monsters_defeated);
+                    *day, floor_number, resources_collected,
+                    monsters_defeated, &floor_log);
                 return 0;
             }
 
@@ -840,9 +928,17 @@ static int run_adventure(Player *player, int *day, int *hour)
                 printf("Наступило 02:00 — вы засыпаете прямо на карте!\n");
                 player_take_gold_percent(player, 50);
                 adventure_cleanup(&map, &entities, &entity_count,
-                    *day, floor_number, resources_collected, monsters_defeated);
+                    *day, floor_number, resources_collected,
+                    monsters_defeated, &floor_log);
                 return 0;
             }
+
+            /* ЛР7: завершаем хронометраж текущего этажа.
+             * Рекорд скорости пишется ИМЕННО здесь — только при переходе. */
+            double elapsed = difftime(time(NULL), floor_start);
+            stats_record_floor_time(&player->stats, elapsed);
+            floorlog_event(&floor_log, "Переход на следующий уровень");
+            floorlog_close(&floor_log);
 
             floor_number++;
             entity_destroy(&entities, &entity_count);
@@ -867,6 +963,15 @@ static int run_adventure(Player *player, int *day, int *hour)
 
             player->x = map->hero_x;
             player->y = map->hero_y;
+
+            /* ЛР7: старт хронометража нового этажа */
+            stats_update_max_floor(&player->stats, floor_number);
+            floor_start = time(NULL);
+            floorlog_open(&floor_log, player->name, floor_number);
+            snprintf(log_buf, sizeof(log_buf), "Появились на клетке (%d, %d)",
+                map->hero_x, map->hero_y);
+            floorlog_event(&floor_log, log_buf);
+
             snprintf(last_event, sizeof(last_event),
                 "Вы поднялись на этаж %d", floor_number);
         }
@@ -901,4 +1006,42 @@ void menu_adventure(Player *player, int *day, int *hour)
     {
         printf("Вы очнулись дома. Приключение окончено.\n");
     }
+}
+
+/* ЛР7: сохранение персонажа в файл */
+void menu_save(Player *player, int day, int hour)
+{
+    if (!player_exists(player)) return;
+
+    /* ЛР7: фиксируем время текущей сессии перед сохранением */
+    stats_add_play_time(&player->stats,
+        difftime(time(NULL), player->session_start));
+    player->session_start = time(NULL);
+
+    if (save_game(player, day, hour, SAVE_FILE))
+        printf("Персонаж сохранён в %s\n", SAVE_FILE);
+    else
+        printf("Ошибка: не удалось сохранить в %s\n", SAVE_FILE);
+}
+
+/* ЛР7: загрузка персонажа из файла */
+void menu_load(Player **player, int *day, int *hour)
+{
+    if (!save_exists(SAVE_FILE))
+    {
+        printf("Файл сохранения %s не найден.\n", SAVE_FILE);
+        return;
+    }
+
+    if (load_game(player, day, hour, SAVE_FILE))
+        printf("Персонаж загружен из %s\n", SAVE_FILE);
+    else
+        printf("Ошибка: файл сохранения повреждён или имеет неверный формат.\n");
+}
+
+/* ЛР7: вывод статистики по запросу */
+void menu_stats(const Player *player)
+{
+    if (!player_exists(player)) return;
+    stats_print(&player->stats);
 }

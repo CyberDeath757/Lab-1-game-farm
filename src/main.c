@@ -1,4 +1,5 @@
 #include "utils.h"
+#include "save.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -24,9 +25,15 @@ static void print_main_menu(void)
     printf("10 - Расшифровать старые записи (Энциклопедия)\n");
     printf("11 - Выбросить предмет по ID\n");
     printf("12 - Отправиться в приключение\n");
+    /* ЛР7: новые пункты меню */
+    printf("13 - Сохранить персонажа [S]\n");
+    printf("14 - Загрузить персонажа [L]\n");
+    printf("15 - Показать статистику [P]\n");
 }
-/* Настройка консоли, загрузка предметов и запуск главног цикла меню */
-int main(void)
+
+/* Настройка консоли, загрузка предметов и запуск главного цикла меню */
+/* ЛР7: argc/argv — автозагрузка профиля из аргумента командной строки */
+int main(int argc, char *argv[])
 {
 #ifdef _WIN32
     SetConsoleCP(CP_UTF8);
@@ -42,12 +49,22 @@ int main(void)
 
     load_items();
 
+    /* ЛР7: автозагрузка профиля из аргумента командной строки */
+    if (argc > 1)
+    {
+        if (load_game(&player, &current_day, &current_hour, argv[1]))
+            printf("Персонаж загружен из %s\n", argv[1]);
+        else
+            printf("Не удалось загрузить сохранение из %s\n", argv[1]);
+    }
+
     while (1)
     {
         int choice;
         print_main_menu();
 
-        if (!read_number("Выберите действие: ", &choice))
+        /* ЛР7: поддержка буквенных клавиш S/L/P */
+        if (!read_menu_choice("Выберите действие: ", &choice))
         {
             printf("Ошибка: нужно ввести число.\n");
             continue;
@@ -57,7 +74,7 @@ int main(void)
         {
         case MENU_EXIT:
             player_destroy(player);
-            printf("До свидания!\\n");
+            printf("До свидания!\n");
             return 0;
 
         case MENU_CREATE:
@@ -95,6 +112,17 @@ int main(void)
             break;
         case MENU_ADVENTURE:
             menu_adventure(player, &current_day, &current_hour);
+            break;
+
+        /* ЛР7: обработка новых пунктов */
+        case MENU_SAVE:
+            menu_save(player, current_day, current_hour);
+            break;
+        case MENU_LOAD:
+            menu_load(&player, &current_day, &current_hour);
+            break;
+        case MENU_STATS:
+            menu_stats(player);
             break;
 
         default:
