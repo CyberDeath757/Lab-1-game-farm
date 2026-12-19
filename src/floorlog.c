@@ -3,6 +3,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <time.h>
+#include <errno.h>
 #include <wchar.h>
 
 #ifdef _WIN32
@@ -71,8 +72,25 @@ int floorlog_open(FloorLog *log, const char *hero_name, int floor_number)
     strftime(timebuf, sizeof(timebuf), "%Y%m%d_%H%M%S", tm_info);
 
     char path[FLOORLOG_PATH_MAX];
-    snprintf(path, sizeof(path), "%s/%s_%s_Этаж%d.txt",
-        LOGS_DIR, timebuf, safe_name, floor_number);
+    int suffix = 0;
+
+    /* ЛР7: если файл с таким именем уже есть, добавляем номер */
+    do
+    {
+        if (suffix == 0)
+            snprintf(path, sizeof(path), "%s/%s_%s_Этаж%d.txt",
+                LOGS_DIR, timebuf, safe_name, floor_number);
+        else
+            snprintf(path, sizeof(path), "%s/%s_%s_Этаж%d_%d.txt",
+                LOGS_DIR, timebuf, safe_name, floor_number, suffix);
+
+        FILE *check = open_file_utf8(path, "r");
+        if (!check) break;
+        fclose(check);
+        suffix++;
+    } while (suffix < 10000);
+
+    if (suffix >= 10000) return 0;
 
     log->file = open_file_utf8(path, "w");
     if (!log->file) return 0;
