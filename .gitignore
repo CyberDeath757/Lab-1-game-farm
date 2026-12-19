@@ -1,7 +1,7 @@
 main
-.exe
-.o
-.out
+*.exe
+*.o
+*.out
 .vs/
 diary.txt
 output.txt
